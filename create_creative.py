@@ -300,20 +300,6 @@ def create_creative():
     else:
         print(f"⚠️ Логотип {logo_path} не найден")
     
-    # 6. Добавляем изображение собаки в нижний левый угол
-    dog_path = "images/dog.png"
-    if os.path.exists(dog_path):
-        dog = Image.open(dog_path)
-        
-        # Определяем размер собаки (увеличиваем до 180x180)
-        dog_size = 180
-        dog_resized = dog.resize((dog_size, dog_size), Image.Resampling.LANCZOS)
-        
-        # Позиция: нижний левый угол с отступом 5px от левого края (x=5, y=600-180=420)
-        creative.paste(dog_resized, (5, 420), dog_resized)
-        print("✅ Изображение собаки добавлено")
-    else:
-        print(f"⚠️ Изображение собаки {dog_path} не найден")
     
     # 7. Добавляем тексты
     draw = ImageDraw.Draw(creative)
@@ -416,31 +402,6 @@ def create_creative():
     add_text_to_creative(draw, price, (price_x, price_y), 50, (0, 0, 0), "center", bold=True)
     print("✅ Цена с капсульной обводкой добавлена")
     
-    # 7.3. Акция - "БЕСПЛАТНАЯ доставка от 799"
-    # В правой половине изображения на зеленой полосе
-    promo_text1 = "БЕСПЛАТНАЯ"
-    promo_text2 = "доставка от 799"
-    
-    # Позиция в правой половине (от 300px до 600px)
-    # Центр правой половины
-    promo_x = 300 + (300 // 2)  # 450px (центр правой половины)
-    promo_y = 520 + 20  # 20px отступ от верхнего края зеленой полосы
-    
-    # Максимальная ширина для правой половины (с отступами)
-    right_max_width = 280  # 300px - 20px отступы
-    
-    # Добавляем первую строку (черный цвет, жирный шрифт, размер 26)
-    add_text_to_creative(draw, promo_text1, (promo_x, promo_y), 26, (0, 0, 0), "center", bold=True)
-    
-    # Вычисляем позицию для второй строки
-    font = get_font(26, bold=True)
-    bbox = draw.textbbox((0, 0), promo_text1, font=font)
-    line_height = bbox[3] - bbox[1]
-    promo_y2 = promo_y + line_height + 8  # 8px отступ между строками
-    
-    # Добавляем вторую строку
-    add_text_to_creative(draw, promo_text2, (promo_x, promo_y2), 26, (0, 0, 0), "center", bold=True)
-    print("✅ Акция добавлена")
     
     # 8. Сохраняем результат
     output_path = "results/out.png"
