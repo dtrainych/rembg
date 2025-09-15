@@ -80,7 +80,7 @@ async def generate_creative(
             
             # Запускаем create_creative.py
             result = subprocess.run([
-                sys.executable, "create_creative.py"
+                sys.executable, "app/core/image_processing/create_creative.py"
             ], capture_output=True, text=True, cwd=".")
             
             if result.returncode != 0:
