@@ -1,12 +1,14 @@
 from fastapi import FastAPI, HTTPException, Depends, Header
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
+from app.models.schemas import CreativeGenerateRequest, CreativeResponse, CreativeConfig
 import os
 import tempfile
 import shutil
 from typing import Optional
 import subprocess
 import sys
+import json
 
 app = FastAPI(
     title="Creative Generator API",
@@ -20,9 +22,6 @@ VALID_API_KEYS = {
     "prod-key-456": "production-team"
 }
 
-class CreativeRequest(BaseModel):
-    product_image_url: str
-    logo_image_url: str
 
 def verify_api_key(x_api_key: str = Header(...)):
     """Проверка API ключа"""
@@ -41,9 +40,9 @@ async def root():
 async def health_check():
     return {"status": "healthy"}
 
-@app.post("/generate-creative")
+@app.post("/generate-creative", response_model=CreativeResponse)
 async def generate_creative(
-    request: CreativeRequest,
+    request: CreativeGenerateRequest,
     api_key: str = Depends(verify_api_key)
 ):
     """
@@ -78,10 +77,21 @@ async def generate_creative(
             shutil.copy2(product_path, os.path.join(images_dir, "image.jpeg"))
             shutil.copy2(logo_path, os.path.join(images_dir, "logo.png"))
             
-            # Запускаем create_creative.py
-            result = subprocess.run([
-                sys.executable, "app/core/image_processing/create_creative.py"
-            ], capture_output=True, text=True, cwd=".")
+            # Подготавливаем конфигурацию
+            config = request.config or CreativeConfig()
+            config_file = os.path.join(temp_dir, "config.json")
+            with open(config_file, 'w', encoding='utf-8') as f:
+                json.dump(config.dict(), f, ensure_ascii=False, indent=2)
+            
+            # Запускаем create_creative.py с конфигурацией
+            if request.config:
+                result = subprocess.run([
+                    sys.executable, "app/core/image_processing/create_creative.py", config_file
+                ], capture_output=True, text=True, cwd=".")
+            else:
+                result = subprocess.run([
+                    sys.executable, "app/core/image_processing/create_creative.py"
+                ], capture_output=True, text=True, cwd=".")
             
             if result.returncode != 0:
                 raise HTTPException(
@@ -97,12 +107,13 @@ async def generate_creative(
                     detail="Creative file was not generated"
                 )
             
-            return {
-                "success": True,
-                "message": "Creative generated successfully",
-                "output_file": output_path,
-                "logs": result.stdout
-            }
+            return CreativeResponse(
+                success=True,
+                message="Creative generated successfully",
+                output_file=output_path,
+                logs=result.stdout,
+                config_used=config
+            )
             
     except requests.RequestException as e:
         raise HTTPException(

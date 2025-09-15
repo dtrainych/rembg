@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """
 Скрипт для создания креатива с вырезанным товаром
-Создает изображение 600x600 с белым фоном, зелеными полосами, логотипом и изображением собаки
+Создает изображение с настраиваемыми параметрами: размеры, цвета, позиции элементов
 """
 
 from PIL import Image, ImageDraw, ImageFont
 import numpy as np
 import os
+import sys
+import json
+from typing import Dict, Any, Optional
 
 def remove_background_edge(input_path, output_path=None, edge_threshold=50, feather_margin=15, crop_transparent=True, background_color='transparent'):
     """
@@ -146,22 +149,22 @@ def crop_transparent_background(image):
     return cropped_image
 
 def get_font(size, bold=False):
-    """Получает шрифт нужного размера"""
+    """Получает шрифт нужного размера с поддержкой символа рубля"""
     try:
         if bold:
-            # Пробуем загрузить жирный шрифт
-            return ImageFont.truetype("/System/Library/Fonts/Arial Bold.ttf", size)
+            # Используем Helvetica Bold для жирного шрифта
+            return ImageFont.truetype("/System/Library/Fonts/Helvetica-Bold.ttc", size)
         else:
-            # Пробуем загрузить обычный шрифт
-            return ImageFont.truetype("/System/Library/Fonts/Arial.ttf", size)
+            # Используем Helvetica для обычного шрифта
+            return ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", size)
     except:
         try:
             if bold:
-                # Альтернативный жирный шрифт для macOS
-                return ImageFont.truetype("/System/Library/Fonts/Helvetica-Bold.ttc", size)
+                # Альтернативный жирный шрифт
+                return ImageFont.truetype("/System/Library/Fonts/Arial Bold.ttf", size)
             else:
-                # Альтернативный шрифт для macOS
-                return ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", size)
+                # Альтернативный шрифт
+                return ImageFont.truetype("/System/Library/Fonts/Arial.ttf", size)
         except:
             # Используем стандартный шрифт
             return ImageFont.load_default()
@@ -221,26 +224,106 @@ def add_text_to_creative(draw, text, position, font_size, color=(0, 0, 0), align
         draw.text((x, y), text, font=font, fill=color)
         return 1
 
-def create_creative():
+def load_config(config_file: Optional[str] = None) -> Dict[str, Any]:
     """
-    Создает креатив 600x600 с вырезанным товаром
+    Загружает конфигурацию из файла или возвращает значения по умолчанию
+    """
+    default_config = {
+        "canvas_size": {"width": 600, "height": 600},
+        "background_color": "#FFFFFF",
+        "brand_stripes": {
+            "color": "#006400",
+            "height_percent": 10,
+            "positions": ["top", "bottom"]
+        },
+        "logo": {
+            "position": "top_left",
+            "size_percent": 40,
+            "margin_x": 20,
+            "margin_y": 5
+        },
+        "product": {
+            "height_percent": 60,
+            "alignment": "center",
+            "background_removal": True,
+            "padding_top": 10,
+            "padding_bottom": 10
+        },
+        "product_name": {
+            "text": "Sirius сухой корм для взрослых собак (Ягненок и рис 2 кг)",
+            "font_size": 36,
+            "color": "#000000",
+            "bold": False,
+            "alignment": "center",
+            "max_lines": 2,
+            "min_font_size": 16,
+            "truncate_policy": "reduce_then_truncate",
+            "margin_top": 10
+        },
+        "price": {
+            "text": "827",
+            "font_size": 48,
+            "color": "#000000",
+            "bold": True,
+            "alignment": "center",
+            "currency_format": "RUB",
+            "margin_top": 20,
+            "capsule": {
+                "enabled": True,
+                "color": "#00FF00",
+                "thickness": 5,
+                "blur": 2
+            }
+        },
+        "contrast": {
+            "min_threshold": 4.5,
+            "background_fallback": True
+        }
+    }
+    
+    if config_file and os.path.exists(config_file):
+        try:
+            with open(config_file, 'r', encoding='utf-8') as f:
+                user_config = json.load(f)
+                # Объединяем с дефолтными значениями
+                default_config.update(user_config)
+                print(f"✅ Конфигурация загружена из {config_file}")
+        except Exception as e:
+            print(f"⚠️ Ошибка загрузки конфигурации: {e}, используются значения по умолчанию")
+    
+    return default_config
+
+def create_creative(config_file: Optional[str] = None):
+    """
+    Создает креатив с вырезанным товаром
     """
     print("🎨 Создание креатива...")
     
-    # 1. Создаем базовое изображение 600x600 с белым фоном
-    creative = Image.new('RGBA', (600, 600), (255, 255, 255, 255))
+    # Загружаем конфигурацию
+    config = load_config(config_file)
     
-    # 2. Добавляем зеленые полосы сверху и снизу (80px высота)
-    green_color = (34, 139, 34)  # Зеленый цвет
+    # Извлекаем параметры
+    canvas_width = config["canvas_size"]["width"]
+    canvas_height = config["canvas_size"]["height"]
+    background_color = tuple(int(config["background_color"][i:i+2], 16) for i in (1, 3, 5))
+    
+    # 1. Создаем базовое изображение с настраиваемыми размерами
+    creative = Image.new('RGB', (canvas_width, canvas_height), background_color)
+    
+    # 2. Добавляем брендовые полосы
+    stripe_color = tuple(int(config["brand_stripes"]["color"][i:i+2], 16) for i in (1, 3, 5))
+    stripe_height = int(canvas_height * config["brand_stripes"]["height_percent"] / 100)
     draw = ImageDraw.Draw(creative)
     
-    # Верхняя зеленая полоса
-    draw.rectangle([0, 0, 600, 80], fill=green_color)
+    # Добавляем полосы согласно конфигурации
+    if "top" in config["brand_stripes"]["positions"]:
+        draw.rectangle([0, 0, canvas_width, stripe_height], fill=stripe_color)
     
-    # Нижняя зеленая полоса
-    draw.rectangle([0, 520, 600, 600], fill=green_color)
+    if "bottom" in config["brand_stripes"]["positions"]:
+        bottom_y = canvas_height - stripe_height
+        draw.rectangle([0, bottom_y, canvas_width, canvas_height], fill=stripe_color)
     
-    print("✅ Добавлены зеленые полосы")
+    print("✅ Добавлены брендовые полосы")
     
     # 3. Вырезаем товар с прозрачным фоном
     product_path = "images/image.jpeg"
@@ -288,119 +371,120 @@ def create_creative():
         creative.paste(product_resized, (x_pos, y_pos), product_resized)
     print("✅ Товар размещен в правой части")
     
-    # 5. Добавляем логотип (250x50) в верхний левый угол зеленой полосы
+    # 5. Добавляем логотип согласно конфигурации
     logo_path = "images/logo.png"
     if os.path.exists(logo_path):
         logo = Image.open(logo_path)
-        logo_resized = logo.resize((250, 50), Image.Resampling.LANCZOS)
         
-        # Позиция: x=15, y=10 (уменьшаем отступ слева на 5px, увеличиваем сверху на 5px)
-        creative.paste(logo_resized, (15, 10), logo_resized)
+        # Размер логотипа в процентах от ширины канваса
+        logo_size = int(canvas_width * config["logo"]["size_percent"] / 100)
+        logo_resized = logo.resize((logo_size, int(logo_size * logo.height / logo.width)), Image.Resampling.LANCZOS)
+        
+        # Позиционирование логотипа
+        if config["logo"]["position"] == "top_left":
+            logo_x = config["logo"]["margin_x"]
+            logo_y = config["logo"]["margin_y"]
+        elif config["logo"]["position"] == "top_right":
+            logo_x = canvas_width - logo_size - config["logo"]["margin_x"]
+            logo_y = config["logo"]["margin_y"]
+        else:  # center
+            logo_x = (canvas_width - logo_size) // 2
+            logo_y = config["logo"]["margin_y"]
+        
+        creative.paste(logo_resized, (logo_x, logo_y), logo_resized if logo_resized.mode == 'RGBA' else None)
         print("✅ Логотип добавлен")
     else:
         print(f"⚠️ Логотип {logo_path} не найден")
     
     
-    # 7. Добавляем тексты
+    # 7. Добавляем тексты согласно конфигурации
     draw = ImageDraw.Draw(creative)
     
-    # 7.1. Название товара - "Sirius сухой корм для взрослых собак (Ягненок и рис 2 кг)"
-    # С отступом 10 пикселов от верхней зеленой полосы, слева, текст отцентрирован
-    product_name = "Sirius сухой корм для взрослых собак (Ягненок и рис 2 кг)"
-    name_y = 80 + 10  # Отступ 10px от верхней зеленой полосы
-    name_x = 300 // 2  # Центр левой половины (150px)
-    max_width = 280  # Максимальная ширина для левой половины (с отступами)
+    # Инициализируем переменные
+    lines_count = 1
+    name_y = stripe_height + 10
     
-    # Добавляем название с переносом строк (шрифт увеличен в 2 раза)
-    lines_count = add_text_to_creative(draw, product_name, (name_x, name_y), 36, (0, 0, 0), "center", max_width)
-    print("✅ Название товара добавлено")
-    
-    # 7.2. Цена - "827 Р"
-    # Под названием товара
-    price = "827 Р"
-    # Вычисляем позицию под названием (учитываем количество строк)
-    font = get_font(36)
-    bbox = draw.textbbox((0, 0), "Test", font=font)  # Примерная высота строки
-    line_height = bbox[3] - bbox[1]
-    name_total_height = lines_count * (line_height + 8)  # Увеличенный интервал между строками (8px вместо 2px)
-    price_y = name_y + name_total_height + 60  # 60px отступ от названия (увеличен с 40px)
-    price_x = 300 // 2  # Центр левой половины
-    
-    # Создаем плавную зеленую обводку вокруг блока цены в виде капсулы
-    # Сначала получаем размеры текста
-    font = get_font(50, bold=True)  # Уменьшаем размер шрифта с 60 до 50
-    bbox = draw.textbbox((0, 0), price, font=font)
-    text_width = bbox[2] - bbox[0]
-    text_height = bbox[3] - bbox[1]
-    
-    # Размеры капсулы с отступами
-    capsule_width = text_width + 40  # 20px отступ с каждой стороны
-    capsule_height = text_height + 20  # 10px отступ сверху и снизу
-    
-    # Позиция капсулы (центрируем относительно текста)
-    capsule_x = price_x - capsule_width // 2
-    capsule_y = price_y - 10  # 10px отступ сверху от текста
-    
-    # Создаем капсулу точно по размеру цены
-    # Сначала создаем временное изображение для точного расчета размера текста
-    temp_img = Image.new('RGBA', (text_width + 50, text_height + 50), (0, 0, 0, 0))
-    temp_draw = ImageDraw.Draw(temp_img)
-    
-    # Рисуем текст на временном изображении для точного расчета
-    temp_draw.text((25, 25), price, font=font, fill=(0, 0, 0, 255))
-    
-    # Получаем точные границы текста
-    bbox = temp_draw.textbbox((25, 25), price, font=font)
-    text_left = bbox[0]
-    text_top = bbox[1]
-    text_right = bbox[2]
-    text_bottom = bbox[3]
-    
-    # Размеры капсулы с отступами
-    capsule_padding = 15  # Отступ от текста
-    capsule_width = (text_right - text_left) + (capsule_padding * 2)
-    capsule_height = (text_bottom - text_top) + (capsule_padding * 2)
-    
-    # Позиция капсулы (центрируем относительно текста)
-    capsule_x = price_x - capsule_width // 2
-    capsule_y = price_y - capsule_padding + 10  # Опускаем капсулу еще ниже
-    
-    # Создаем капсулу (округленный прямоугольник)
-    radius = capsule_height // 2  # Радиус скругления
-    
-    # Рисуем капсулу с зеленой обводкой (5 пикселей) с размытием
-    for i in range(5):
-        # Уменьшаем прозрачность для создания градиента
-        alpha = 255 - (i * 20)
-        green_color = (0, 150, 0, alpha)
+    # 7.1. Название товара
+    if "product_name" in config:
+        name_config = config["product_name"]
+        product_name = name_config["text"]
+        name_y = stripe_height + name_config["margin_top"]
+        name_x = canvas_width // 4  # Центр левой четверти
+        max_width = canvas_width // 2 - 40  # Максимальная ширина для левой половины
         
-        # Рисуем капсулу с разными размерами для создания обводки
-        outline_width = capsule_width + (i * 2)
-        outline_height = capsule_height + (i * 2)
-        outline_x = capsule_x - i
-        outline_y = capsule_y - i
+        # Цвет текста
+        text_color = tuple(int(name_config["color"][i:i+2], 16) for i in (1, 3, 5))
         
-        # Радиус скругления
-        outline_radius = outline_height // 2
-        
-        # Создаем временное изображение для размытия
-        temp_img = Image.new('RGBA', (outline_width + 10, outline_height + 10), (0, 0, 0, 0))
-        temp_draw = ImageDraw.Draw(temp_img)
-        
-        # Рисуем капсулу (округленный прямоугольник) только как контур
-        temp_draw.rounded_rectangle([5, 5, outline_width + 5, outline_height + 5], 
-                                   radius=outline_radius, outline=green_color, width=1, fill=None)
-        
-        # Применяем размытие для устранения пикселизации
-        from PIL import ImageFilter
-        temp_img = temp_img.filter(ImageFilter.GaussianBlur(radius=0.5))
-        
-        # Накладываем на основной креатив
-        creative.paste(temp_img, (outline_x - 5, outline_y - 5), temp_img)
+        # Добавляем название с переносом строк
+        lines_count = add_text_to_creative(draw, product_name, (name_x, name_y), name_config["font_size"], text_color, name_config["alignment"], max_width)
+        print("✅ Название товара добавлено")
     
-    # Теперь добавляем текст цены поверх капсулы
-    add_text_to_creative(draw, price, (price_x, price_y), 50, (0, 0, 0), "center", bold=True)
-    print("✅ Цена с капсульной обводкой добавлена")
+    # 7.2. Цена
+    if "price" in config:
+        price_config = config["price"]
+        price_text = price_config["text"]
+        
+        # Форматирование валюты
+        if price_config["currency_format"] == "RUB":
+            price_text = f"{price_text} Р"
+        elif price_config["currency_format"] == "USD":
+            price_text = f"${price_text}"
+        elif price_config["currency_format"] == "EUR":
+            price_text = f"€{price_text}"
+        
+        # Позиция цены
+        price_x = canvas_width // 4  # Центр левой четверти
+        price_y = name_y + lines_count * 50 + price_config["margin_top"]  # Под названием
+        
+        # Цвет текста
+        text_color = tuple(int(price_config["color"][i:i+2], 16) for i in (1, 3, 5))
+        
+        # Капсульная обводка (если включена)
+        if price_config.get("capsule", {}).get("enabled", False):
+            capsule_config = price_config["capsule"]
+            capsule_color = tuple(int(capsule_config["color"][i:i+2], 16) for i in (1, 3, 5))
+            thickness = capsule_config.get("thickness", 5)
+            
+            # Получаем размеры текста
+            font = get_font(price_config["font_size"], bold=price_config["bold"])
+            bbox = draw.textbbox((0, 0), price_text, font=font)
+            text_width = bbox[2] - bbox[0]
+            text_height = bbox[3] - bbox[1]
+            
+            # Размеры капсулы
+            capsule_width = text_width + 30
+            capsule_height = text_height + 20
+            capsule_x = price_x - capsule_width // 2
+            capsule_y = price_y - 3  # Еще на пиксель ниже
+            
+            # Рисуем капсулу
+            for i in range(thickness):
+                alpha = 255 - (i * 20)
+                outline_color = (*capsule_color, alpha)
+                
+                outline_width = capsule_width + (i * 2)
+                outline_height = capsule_height + (i * 2)
+                outline_x = capsule_x - i
+                outline_y = capsule_y - i
+                
+                # Создаем временное изображение для капсулы
+                temp_img = Image.new('RGBA', (outline_width + 10, outline_height + 10), (0, 0, 0, 0))
+                temp_draw = ImageDraw.Draw(temp_img)
+                
+                # Рисуем капсулу
+                temp_draw.rounded_rectangle([5, 5, outline_width + 5, outline_height + 5], 
+                                           radius=outline_height // 2, outline=outline_color, width=1, fill=None)
+                
+                # Применяем размытие
+                from PIL import ImageFilter
+                temp_img = temp_img.filter(ImageFilter.GaussianBlur(radius=0.5))
+                
+                # Накладываем на основной креатив
+                creative.paste(temp_img, (outline_x - 5, outline_y - 5), temp_img)
+        
+        # Добавляем текст цены
+        add_text_to_creative(draw, price_text, (price_x, price_y), price_config["font_size"], text_color, price_config["alignment"], bold=price_config["bold"])
+        print("✅ Цена добавлена")
     
     
     # 8. Сохраняем результат
@@ -414,7 +498,12 @@ def create_creative():
     return creative
 
 if __name__ == "__main__":
-    creative = create_creative()
+    # Поддержка аргументов командной строки
+    config_file = None
+    if len(sys.argv) > 1:
+        config_file = sys.argv[1]
+    
+    creative = create_creative(config_file)
     if creative:
         print("\n🎉 Креатив успешно создан!")
     else:
