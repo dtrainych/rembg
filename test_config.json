@@ -1,7 +1,17 @@
 {
-  "canvas_size": {"width": 800, "height": 600},
-  "brand_stripes": {"color": "#FF0000", "height_percent": 15, "positions": ["top", "bottom"]},
-  "logo": {"position": "top_right", "size_percent": 20, "margin_x": 20, "margin_y": 5},
-  "product_name": {"text": "Тестовый товар", "font_size": 40, "color": "#0000FF", "alignment": "center", "max_lines": 2, "min_font_size": 16, "truncate_policy": "reduce_then_truncate", "margin_top": 10},
-  "price": {"text": "999", "font_size": 60, "color": "#FF0000", "currency_format": "USD", "bold": true, "alignment": "center", "margin_top": 20}
+  "canvas_size": {
+    "width": 400,
+    "height": 400
+  },
+  "brand_stripes": {
+    "color": "#FF0000",
+    "height_percent": 15,
+    "positions": ["top"]
+  },
+  "logo": {
+    "position": "top_right",
+    "size_percent": 25,
+    "margin_x": 10,
+    "margin_y": 10
+  }
 }

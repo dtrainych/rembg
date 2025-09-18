@@ -84,19 +84,17 @@ async def generate_creative(
                 json.dump(config.dict(), f, ensure_ascii=False, indent=2)
             
             # Запускаем create_creative.py с конфигурацией
-            if request.config:
-                result = subprocess.run([
-                    sys.executable, "app/core/image_processing/create_creative.py", config_file
-                ], capture_output=True, text=True, cwd=".")
-            else:
-                result = subprocess.run([
-                    sys.executable, "app/core/image_processing/create_creative.py"
-                ], capture_output=True, text=True, cwd=".")
+            result = subprocess.run([
+                sys.executable, "app/core/image_processing/create_creative.py", config_file
+            ], capture_output=True, text=True, cwd=".")
             
             if result.returncode != 0:
+                error_msg = f"Creative generation failed: {result.stderr}"
+                if result.stdout:
+                    error_msg += f"\nStdout: {result.stdout}"
                 raise HTTPException(
                     status_code=500,
-                    detail=f"Creative generation failed: {result.stderr}"
+                    detail=error_msg
                 )
             
             # Проверяем что файл создался

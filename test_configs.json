@@ -1,0 +1,75 @@
+{
+  "small_canvas": {
+    "canvas_size": {
+      "width": 400,
+      "height": 400
+    },
+    "brand_stripes": {
+      "color": "#FF0000",
+      "height_percent": 15,
+      "positions": ["top"]
+    },
+    "logo": {
+      "position": "top_right",
+      "size_percent": 25,
+      "margin_x": 10,
+      "margin_y": 10
+    }
+  },
+  "large_canvas": {
+    "canvas_size": {
+      "width": 800,
+      "height": 600
+    },
+    "brand_stripes": {
+      "color": "#0000FF",
+      "height_percent": 8,
+      "positions": ["top", "bottom"]
+    },
+    "logo": {
+      "position": "center",
+      "size_percent": 20,
+      "margin_x": 0,
+      "margin_y": 20
+    },
+    "product": {
+      "height_percent": 70,
+      "alignment": "right",
+      "background_removal": true,
+      "padding_top": 20,
+      "padding_bottom": 20
+    }
+  },
+  "custom_text": {
+    "canvas_size": {
+      "width": 600,
+      "height": 600
+    },
+    "product_name": {
+      "text": "Тестовый товар с очень длинным названием для проверки переноса строк",
+      "font_size": 28,
+      "color": "#FF6600",
+      "bold": true,
+      "alignment": "center",
+      "max_lines": 3,
+      "min_font_size": 18,
+      "truncate_policy": "reduce_then_truncate",
+      "margin_top": 15
+    },
+    "price": {
+      "text": "1299",
+      "font_size": 56,
+      "color": "#00AA00",
+      "bold": true,
+      "alignment": "center",
+      "currency_format": "RUB",
+      "margin_top": 25,
+      "capsule": {
+        "enabled": true,
+        "color": "#FF0000",
+        "thickness": 8,
+        "blur": 3
+      }
+    }
+  }
+}

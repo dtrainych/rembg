@@ -332,7 +332,7 @@ def create_creative(config_file: Optional[str] = None):
         return None
     
     print("🔄 Вырезаем товар с фона...")
-    product_nobg = remove_background_edge(product_path, "results/product_nobg.png", crop_transparent=True, background_color='white')
+    product_nobg = remove_background_edge(product_path, "results/product_nobg.png", crop_transparent=True, background_color='transparent')
     
     # 4. Размещаем вырезанный товар в правой части (уменьшаем отступ от правого края)
     # Максимальная ширина: 350px (увеличиваем для меньшего отступа), максимальная высота: 420px (440-20, по 10px отступ с каждой стороны)
@@ -359,10 +359,10 @@ def create_creative(config_file: Optional[str] = None):
     product_resized = product_nobg.resize((target_width, target_height), Image.Resampling.LANCZOS)
     
     # Размещаем ближе к правому краю
-    x_pos = 600 - target_width - 10  # Отступ 10px от правого края
-    # Центрируем между зелеными полосами (от 80 до 520)
-    available_height = 440  # 520 - 80
-    y_pos = 80 + (available_height - target_height) // 2  # Центрируем в доступной области
+    x_pos = canvas_width - target_width - 10  # Отступ 10px от правого края
+    # Центрируем между зелеными полосами
+    available_height = canvas_height - (stripe_height * 2)  # Учитываем две полосы
+    y_pos = stripe_height + (available_height - target_height) // 2  # Центрируем в доступной области
     
     # Если товар RGB (без альфа-канала), используем paste без маски
     if product_resized.mode == 'RGB':
@@ -405,7 +405,7 @@ def create_creative(config_file: Optional[str] = None):
     name_y = stripe_height + 10
     
     # 7.1. Название товара
-    if "product_name" in config:
+    if "product_name" in config and config["product_name"] is not None:
         name_config = config["product_name"]
         product_name = name_config["text"]
         name_y = stripe_height + name_config["margin_top"]
@@ -420,7 +420,7 @@ def create_creative(config_file: Optional[str] = None):
         print("✅ Название товара добавлено")
     
     # 7.2. Цена
-    if "price" in config:
+    if "price" in config and config["price"] is not None:
         price_config = config["price"]
         price_text = price_config["text"]
         
