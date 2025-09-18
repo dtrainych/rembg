@@ -149,22 +149,21 @@ def crop_transparent_background(image):
     return cropped_image
 
 def get_font(size, bold=False):
-    """Получает шрифт нужного размера с поддержкой символа рубля"""
+    """Получает шрифт Roboto нужного размера с поддержкой символа рубля"""
     try:
         if bold:
-            # Используем Helvetica Bold для жирного шрифта
-            return ImageFont.truetype("/System/Library/Fonts/Helvetica-Bold.ttc", size)
+            # Используем Roboto Bold для жирного шрифта
+            return ImageFont.truetype("fonts/Roboto-Bold.ttf", size)
         else:
-            # Используем Helvetica для обычного шрифта
-            return ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", size)
+            # Используем Roboto Regular для обычного шрифта
+            return ImageFont.truetype("fonts/Roboto-Regular.ttf", size)
     except:
         try:
             if bold:
-                # Альтернативный жирный шрифт
-                return ImageFont.truetype("/System/Library/Fonts/Arial Bold.ttf", size)
+                # Fallback на системные шрифты
+                return ImageFont.truetype("/System/Library/Fonts/Helvetica-Bold.ttc", size)
             else:
-                # Альтернативный шрифт
-                return ImageFont.truetype("/System/Library/Fonts/Arial.ttf", size)
+                return ImageFont.truetype("/System/Library/Fonts/Helvetica.ttc", size)
         except:
             # Используем стандартный шрифт
             return ImageFont.load_default()
@@ -196,9 +195,9 @@ def add_text_to_creative(draw, text, position, font_size, color=(0, 0, 0), align
         if current_line:
             lines.append(current_line)
         
-        # Рисуем каждую строку
+        # Рисуем каждую строку с фиксированным межстрочным интервалом
         y_offset = 0
-        for line in lines:
+        for i, line in enumerate(lines):
             bbox = draw.textbbox((0, 0), line, font=font)
             text_width = bbox[2] - bbox[0]
             x = position[0] - text_width // 2
@@ -206,9 +205,9 @@ def add_text_to_creative(draw, text, position, font_size, color=(0, 0, 0), align
             
             draw.text((x, y), line, font=font, fill=color)
             
-            # Вычисляем высоту строки для следующей
-            line_height = bbox[3] - bbox[1]
-            y_offset += line_height + 6  # 6px отступ между строками (уменьшен для акции)
+            # Фиксированный межстрочный интервал
+            if i < len(lines) - 1:  # Не добавляем отступ после последней строки
+                y_offset += font_size + 2  # Используем размер шрифта + 2px отступ
         
         return len(lines)  # Возвращаем количество строк
     else:
@@ -334,10 +333,10 @@ def create_creative(config_file: Optional[str] = None):
     print("🔄 Вырезаем товар с фона...")
     product_nobg = remove_background_edge(product_path, "results/product_nobg.png", crop_transparent=True, background_color='transparent')
     
-    # 4. Размещаем вырезанный товар в правой части (уменьшаем отступ от правого края)
-    # Максимальная ширина: 350px (увеличиваем для меньшего отступа), максимальная высота: 420px (440-20, по 10px отступ с каждой стороны)
-    max_width = 350
-    max_height = 420  # 440 - 20 (по 10px отступ сверху и снизу)
+    # 4. Размещаем вырезанный товар в правой части
+    # Динамические размеры на основе канваса
+    max_width = int(canvas_width * 0.6)  # 60% от ширины канваса
+    max_height = canvas_height - (stripe_height * 2) - 20  # Высота минус полосы минус отступы
     
     # Используем оригинальные пропорции изображения для правильного масштабирования
     original_width, original_height = product_nobg.size
@@ -426,7 +425,7 @@ def create_creative(config_file: Optional[str] = None):
         
         # Форматирование валюты
         if price_config["currency_format"] == "RUB":
-            price_text = f"{price_text} Р"
+            price_text = f"{price_text} ₽"  # Используем правильный символ рубля
         elif price_config["currency_format"] == "USD":
             price_text = f"${price_text}"
         elif price_config["currency_format"] == "EUR":
@@ -488,7 +487,7 @@ def create_creative(config_file: Optional[str] = None):
     
     
     # 8. Сохраняем результат
-    output_path = "results/out.png"
+    output_path = config.get("output_path", "results/out.png")
     creative.save(output_path)
     
     print(f"🎯 Креатив создан: {output_path}")

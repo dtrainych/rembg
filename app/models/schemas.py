@@ -74,6 +74,7 @@ class CreativeConfig(BaseModel):
     product_name: Optional[ProductNameConfig] = Field(None, description="Настройки названия товара")
     price: Optional[PriceConfig] = Field(None, description="Настройки цены")
     contrast: ContrastConfig = Field(default_factory=ContrastConfig, description="Настройки контрастности")
+    output_path: Optional[str] = Field(None, description="Путь для сохранения креатива")
 
 class CreativeGenerateRequest(BaseModel):
     product_image_url: str = Field(..., description="Прямая ссылка на изображение товара")

@@ -79,6 +79,40 @@ async def generate_creative(
             
             # Подготавливаем конфигурацию
             config = request.config or CreativeConfig()
+            
+            # Добавляем дефолтные значения для product_name и price, если они не указаны
+            if not config.product_name:
+                from app.models.schemas import ProductNameConfig, AlignmentEnum
+                config.product_name = ProductNameConfig(
+                    text="Sirius сухой корм для взрослых собак (Ягненок и рис 2 кг)",
+                    font_size=36,
+                    color="#000000",
+                    bold=False,
+                    alignment=AlignmentEnum.CENTER,
+                    max_lines=2,
+                    min_font_size=16,
+                    truncate_policy="reduce_then_truncate",
+                    margin_top=10
+                )
+            
+            if not config.price:
+                from app.models.schemas import PriceConfig, CurrencyEnum
+                config.price = PriceConfig(
+                    text="827",
+                    font_size=48,
+                    color="#000000",
+                    bold=True,
+                    alignment=AlignmentEnum.CENTER,
+                    currency_format=CurrencyEnum.RUB,
+                    margin_top=20,
+                    capsule={
+                        "enabled": True,
+                        "color": "#00FF00",
+                        "thickness": 5,
+                        "blur": 2
+                    }
+                )
+            
             config_file = os.path.join(temp_dir, "config.json")
             with open(config_file, 'w', encoding='utf-8') as f:
                 json.dump(config.dict(), f, ensure_ascii=False, indent=2)
@@ -98,7 +132,7 @@ async def generate_creative(
                 )
             
             # Проверяем что файл создался
-            output_path = "results/out.png"
+            output_path = getattr(config, 'output_path', None) or "results/out.png"
             if not os.path.exists(output_path):
                 raise HTTPException(
                     status_code=500,
