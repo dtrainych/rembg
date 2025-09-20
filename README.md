@@ -1,22 +1,49 @@
-# Удаление фона с изображений товаров
+# Creative Generator API
 
-Этот проект предназначен для автоматического удаления фона с изображений товаров с сохранением качества и созданием белой обводки.
+Микросервис для автоматической генерации креативных изображений с товарами, логотипами и текстом. API принимает URL изображений и конфигурацию, возвращает готовый креатив.
 
 ## 🚀 Быстрый старт
 
-### Установка зависимостей
+### Запуск API в Docker
 ```bash
-pip install -r requirements.txt
+# Запуск API
+./start.sh
+
+# Проверка работы
+curl http://localhost:8000/health
+
+# Остановка
+./stop.sh
 ```
 
-### Обработка изображения
+### Генерация креатива
 ```bash
-# Обработка одного изображения
-python3 remove_bg_edge.py image.jpeg results/image_nobg.png
-
-# С дополнительными параметрами (порог краев, размытие)
-python3 remove_bg_edge.py image.jpeg results/image_nobg.png 50 15
+curl -X POST "http://localhost:8000/generate-creative" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: test-key-123" \
+  -d '{
+    "product_image_url": "https://example.com/product.jpg",
+    "logo_image_url": "https://example.com/logo.png",
+    "product_name": "Мой товар",
+    "price": "999"
+  }'
 ```
+
+## 📚 Документация
+
+- **[Полная документация API](docs/API_DOCUMENTATION.md)** - все endpoints, примеры, конфигурация
+- **[Docker](docs/DOCKER.md)** - развертывание в контейнерах
+- **[Swagger UI](http://localhost:7000/docs)** - интерактивная документация API
+
+## 🔧 API Endpoints
+
+| Endpoint | Метод | Описание |
+|----------|-------|----------|
+| `/health` | GET | Проверка состояния API |
+| `/generate-creative` | POST | Генерация креатива с реальными изображениями |
+| `/preview-creative` | POST | Предварительный просмотр с моковой картинкой |
+| `/download/{filename}` | GET | Скачивание результата |
+| `/docs` | GET | Swagger UI документация |
 
 ## 📊 Результаты обработки
 

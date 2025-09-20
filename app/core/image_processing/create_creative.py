@@ -148,6 +148,200 @@ def crop_transparent_background(image):
     
     return cropped_image
 
+def detect_image_format(image_path):
+    """
+    Определяет формат изображения по содержимому файла
+    """
+    try:
+        with open(image_path, 'rb') as f:
+            header = f.read(12)
+            
+        # Проверяем сигнатуры форматов
+        if header.startswith(b'\xff\xd8\xff'):
+            return 'JPEG'
+        elif header.startswith(b'\x89PNG\r\n\x1a\n'):
+            return 'PNG'
+        elif header.startswith(b'RIFF') and b'WEBP' in header:
+            return 'WEBP'
+        elif header.startswith(b'GIF87a') or header.startswith(b'GIF89a'):
+            return 'GIF'
+        elif header.startswith(b'BM'):
+            return 'BMP'
+        else:
+            return 'UNKNOWN'
+    except:
+        return 'UNKNOWN'
+
+def convert_image_format(image_path, target_format='PNG', output_path=None):
+    """
+    Конвертирует изображение в нужный формат
+    """
+    try:
+        # Открываем изображение
+        with Image.open(image_path) as img:
+            # Конвертируем в RGB если нужно (для JPEG)
+            if target_format == 'JPEG' and img.mode in ('RGBA', 'LA', 'P'):
+                # Создаем белый фон для прозрачных изображений
+                background = Image.new('RGB', img.size, (255, 255, 255))
+                if img.mode == 'P':
+                    img = img.convert('RGBA')
+                background.paste(img, mask=img.split()[-1] if img.mode == 'RGBA' else None)
+                img = background
+            elif target_format == 'PNG' and img.mode == 'RGB':
+                # Сохраняем RGB как есть для PNG
+                pass
+            elif target_format == 'WEBP':
+                # WebP поддерживает RGBA
+                if img.mode == 'RGB':
+                    img = img.convert('RGBA')
+            
+            # Определяем выходной путь
+            if not output_path:
+                base_name = os.path.splitext(image_path)[0]
+                output_path = f"{base_name}_converted.{target_format.lower()}"
+            
+            # Сохраняем в нужном формате
+            img.save(output_path, format=target_format, quality=95, optimize=True)
+            return output_path
+            
+    except Exception as e:
+        print(f"❌ Ошибка конвертации {image_path}: {e}")
+        return image_path
+
+def optimize_image_for_processing(image_path, max_size=(2000, 2000)):
+    """
+    Оптимизирует изображение для обработки:
+    - Конвертирует в подходящий формат
+    - Изменяет размер если нужно
+    - Оптимизирует качество
+    """
+    try:
+        with Image.open(image_path) as img:
+            original_format = detect_image_format(image_path)
+            print(f"📷 Формат изображения: {original_format}")
+            print(f"📏 Размер: {img.size}")
+            print(f"🎨 Режим: {img.mode}")
+            
+            # Проверяем размер
+            if img.size[0] > max_size[0] or img.size[1] > max_size[1]:
+                print(f"🔄 Уменьшаем размер с {img.size} до {max_size}")
+                img.thumbnail(max_size, Image.Resampling.LANCZOS)
+            
+            # Конвертируем в оптимальный формат для обработки
+            if original_format not in ['PNG', 'JPEG']:
+                print(f"🔄 Конвертируем {original_format} в PNG")
+                base_name = os.path.splitext(image_path)[0]
+                optimized_path = f"{base_name}_optimized.png"
+                img.save(optimized_path, 'PNG', optimize=True)
+                return optimized_path
+            
+            return image_path
+            
+    except Exception as e:
+        print(f"❌ Ошибка оптимизации {image_path}: {e}")
+        return image_path
+
+def smart_resize_product(product_image, canvas_width, canvas_height, target_percent=60, min_size=(100, 100)):
+    """
+    Умное масштабирование товара с сохранением пропорций
+    """
+    original_width, original_height = product_image.size
+    aspect_ratio = original_width / original_height
+    
+    print(f"📦 Оригинальные размеры товара: {original_width}x{original_height}")
+    print(f"📐 Соотношение сторон: {aspect_ratio:.2f}")
+    
+    # Вычисляем максимальные размеры на основе процента от канваса
+    max_width = int(canvas_width * target_percent / 100)
+    max_height = int(canvas_height * target_percent / 100)
+    
+    print(f"🎯 Целевые размеры: {max_width}x{max_height}")
+    
+    # Вычисляем размеры с сохранением пропорций
+    if max_width / aspect_ratio <= max_height:
+        # Ограничиваем по ширине
+        target_width = max_width
+        target_height = int(max_width / aspect_ratio)
+    else:
+        # Ограничиваем по высоте
+        target_height = max_height
+        target_width = int(max_height * aspect_ratio)
+    
+    # Проверяем минимальные размеры
+    if target_width < min_size[0] or target_height < min_size[1]:
+        print(f"⚠️ Размер слишком мал, используем минимальные размеры")
+        if min_size[0] / aspect_ratio <= min_size[1]:
+            target_width = min_size[0]
+            target_height = int(min_size[0] / aspect_ratio)
+        else:
+            target_height = min_size[1]
+            target_width = int(min_size[1] * aspect_ratio)
+    
+    print(f"✅ Финальные размеры: {target_width}x{target_height}")
+    
+    # Масштабируем изображение
+    resized_image = product_image.resize((target_width, target_height), Image.Resampling.LANCZOS)
+    
+    return resized_image
+
+def calculate_optimal_position(product_size, canvas_size, alignment="center", margins=(10, 10)):
+    """
+    Вычисляет оптимальную позицию для размещения товара
+    """
+    product_width, product_height = product_size
+    canvas_width, canvas_height = canvas_size
+    margin_x, margin_y = margins
+    
+    if alignment == "center":
+        x = (canvas_width - product_width) // 2
+        y = (canvas_height - product_height) // 2
+    elif alignment == "right":
+        x = canvas_width - product_width - margin_x
+        y = (canvas_height - product_height) // 2
+    elif alignment == "left":
+        x = margin_x
+        y = (canvas_height - product_height) // 2
+    else:
+        x = margin_x
+        y = margin_y
+    
+    return (x, y)
+
+def enhance_transparency(image, alpha_threshold=10):
+    """
+    Улучшает прозрачность изображения, убирая полупрозрачные пиксели
+    """
+    if image.mode != 'RGBA':
+        return image
+    
+    # Конвертируем в numpy array для обработки
+    img_array = np.array(image)
+    alpha = img_array[:, :, 3]
+    
+    # Создаем бинарную маску: полностью прозрачные или непрозрачные
+    binary_alpha = np.where(alpha < alpha_threshold, 0, 255)
+    
+    # Применяем маску
+    img_array[:, :, 3] = binary_alpha
+    
+    return Image.fromarray(img_array, 'RGBA')
+
+def optimize_for_paste(source_image, background_color=(255, 255, 255)):
+    """
+    Оптимизирует изображение для вставки на фон
+    """
+    if source_image.mode == 'RGBA':
+        # Улучшаем прозрачность
+        enhanced = enhance_transparency(source_image)
+        
+        # Создаем предварительный просмотр на фоне
+        preview = Image.new('RGB', enhanced.size, background_color)
+        preview.paste(enhanced, mask=enhanced.split()[-1])
+        
+        return enhanced, preview
+    else:
+        return source_image, source_image
+
 def get_font(size, bold=False):
     """Получает шрифт Roboto нужного размера с поддержкой символа рубля"""
     try:
@@ -168,32 +362,160 @@ def get_font(size, bold=False):
             # Используем стандартный шрифт
             return ImageFont.load_default()
 
-def add_text_to_creative(draw, text, position, font_size, color=(0, 0, 0), align="left", max_width=None, bold=False):
-    """Добавляет текст на изображение с поддержкой переноса строк"""
+def smart_text_wrap(draw, text, font, max_width):
+    """
+    Умный алгоритм переноса строк с учетом:
+    - Приоритета пробелов для разрыва
+    - Минимальной длины строки
+    - Специальных символов (скобки, дефисы)
+    """
+    words = text.split()
+    lines = []
+    current_line = ""
+    
+    for i, word in enumerate(words):
+        # Проверяем, поместится ли слово
+        test_line = current_line + (" " if current_line else "") + word
+        bbox = draw.textbbox((0, 0), test_line, font=font)
+        text_width = bbox[2] - bbox[0]
+        
+        if text_width <= max_width:
+            current_line = test_line
+        else:
+            # Если текущая строка не пустая, сохраняем её
+            if current_line:
+                lines.append(current_line)
+                current_line = word
+            else:
+                # Если слово не помещается в одну строку, разбиваем принудительно
+                if len(word) > 20:  # Длинное слово
+                    # Ищем место для разрыва (дефис, скобка)
+                    break_point = find_break_point(word)
+                    if break_point > 0:
+                        lines.append(word[:break_point])
+                        current_line = word[break_point:]
+                    else:
+                        # Принудительный разрыв
+                        lines.append(word[:15] + "...")
+                        current_line = word[15:] if len(word) > 15 else ""
+                else:
+                    lines.append(word)
+    
+    # Добавляем последнюю строку
+    if current_line:
+        lines.append(current_line)
+    
+    return lines
+
+def find_break_point(word):
+    """Находит оптимальную точку разрыва в слове"""
+    # Приоритет разрыва: дефис, скобка, середина
+    for char in ['-', '(', '[', '{']:
+        pos = word.find(char)
+        if pos > 0 and pos < len(word) - 1:
+            return pos + 1
+    
+    # Если нет специальных символов, разрываем по середине
+    return len(word) // 2
+
+def calculate_contrast_ratio(color1, color2):
+    """
+    Вычисляет коэффициент контрастности между двумя цветами (WCAG)
+    Возвращает значение от 1 до 21 (21 = максимальный контраст)
+    """
+    def get_luminance(rgb):
+        """Вычисляет относительную яркость цвета"""
+        r, g, b = rgb
+        # Нормализуем значения
+        r = r / 255.0
+        g = g / 255.0
+        b = b / 255.0
+        
+        # Применяем гамма-коррекцию
+        r = r / 12.92 if r <= 0.03928 else ((r + 0.055) / 1.055) ** 2.4
+        g = g / 12.92 if g <= 0.03928 else ((g + 0.055) / 1.055) ** 2.4
+        b = b / 12.92 if b <= 0.03928 else ((b + 0.055) / 1.055) ** 2.4
+        
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    
+    l1 = get_luminance(color1)
+    l2 = get_luminance(color2)
+    
+    # Вычисляем коэффициент контрастности
+    lighter = max(l1, l2)
+    darker = min(l1, l2)
+    
+    return (lighter + 0.05) / (darker + 0.05)
+
+def get_contrast_color(text_color, background_color, min_ratio=4.5):
+    """
+    Подбирает цвет текста с достаточным контрастом к фону
+    """
+    # Проверяем текущий контраст
+    current_ratio = calculate_contrast_ratio(text_color, background_color)
+    
+    if current_ratio >= min_ratio:
+        return text_color  # Контраст достаточный
+    
+    # Пробуем черный и белый
+    black = (0, 0, 0)
+    white = (255, 255, 255)
+    
+    black_ratio = calculate_contrast_ratio(black, background_color)
+    white_ratio = calculate_contrast_ratio(white, background_color)
+    
+    if black_ratio >= min_ratio and black_ratio >= white_ratio:
+        return black
+    elif white_ratio >= min_ratio:
+        return white
+    else:
+        # Если ни черный, ни белый не подходят, возвращаем исходный
+        return text_color
+
+def get_adaptive_font_size(draw, text, max_width, max_height, initial_size, bold=False, min_size=16):
+    """
+    Адаптивно подбирает размер шрифта для текста
+    """
+    font_size = initial_size
+    
+    # Не уменьшаем размер шрифта слишком сильно
+    min_size = max(min_size, initial_size * 0.6)  # Не меньше 60% от исходного размера
+    
+    while font_size >= min_size:
+        font = get_font(font_size, bold)
+        
+        # Проверяем, помещается ли текст по ширине
+        bbox = draw.textbbox((0, 0), text, font=font)
+        text_width = bbox[2] - bbox[0]
+        
+        if text_width <= max_width:
+            # Проверяем высоту (для многострочного текста)
+            if max_height:
+                lines = smart_text_wrap(draw, text, font, max_width)
+                line_height = font_size + 2
+                total_height = len(lines) * line_height
+                
+                if total_height <= max_height:
+                    return font_size, lines
+            else:
+                return font_size, [text]
+        
+        font_size -= 2  # Уменьшаем размер на 2px
+    
+    # Если не помещается даже с минимальным размером, используем исходный размер
+    return initial_size, [text]
+
+def add_text_to_creative(draw, text, position, font_size, color=(0, 0, 0), align="left", max_width=None, bold=False, background_color=(255, 255, 255)):
+    """Добавляет текст на изображение с улучшенной обработкой"""
+    # Проверяем контрастность и корректируем цвет
+    optimized_color = get_contrast_color(color, background_color)
+    
+    # Инициализируем шрифт
     font = get_font(font_size, bold)
     
     if max_width and align == "center":
-        # Разбиваем текст на строки
-        words = text.split()
-        lines = []
-        current_line = ""
-        
-        for word in words:
-            test_line = current_line + (" " if current_line else "") + word
-            bbox = draw.textbbox((0, 0), test_line, font=font)
-            text_width = bbox[2] - bbox[0]
-            
-            if text_width <= max_width:
-                current_line = test_line
-            else:
-                if current_line:
-                    lines.append(current_line)
-                    current_line = word
-                else:
-                    lines.append(word)
-        
-        if current_line:
-            lines.append(current_line)
+        # Умный перенос строк без изменения размера шрифта
+        lines = smart_text_wrap(draw, text, font, max_width)
         
         # Рисуем каждую строку с фиксированным межстрочным интервалом
         y_offset = 0
@@ -203,11 +525,11 @@ def add_text_to_creative(draw, text, position, font_size, color=(0, 0, 0), align
             x = position[0] - text_width // 2
             y = position[1] + y_offset
             
-            draw.text((x, y), line, font=font, fill=color)
+            draw.text((x, y), line, font=font, fill=optimized_color)
             
             # Фиксированный межстрочный интервал
             if i < len(lines) - 1:  # Не добавляем отступ после последней строки
-                y_offset += font_size + 2  # Используем размер шрифта + 2px отступ
+                y_offset += font_size + 2  # Используем исходный размер + 2px отступ
         
         return len(lines)  # Возвращаем количество строк
     else:
@@ -220,7 +542,7 @@ def add_text_to_creative(draw, text, position, font_size, color=(0, 0, 0), align
         else:
             x, y = position
         
-        draw.text((x, y), text, font=font, fill=color)
+        draw.text((x, y), text, font=font, fill=optimized_color)
         return 1
 
 def load_config(config_file: Optional[str] = None) -> Dict[str, Any]:
@@ -292,10 +614,11 @@ def load_config(config_file: Optional[str] = None) -> Dict[str, Any]:
     
     return default_config
 
-def create_creative(config_file: Optional[str] = None):
+def create_creative(config_file: Optional[str] = None, product_path: Optional[str] = None, logo_path: Optional[str] = None):
     """
     Создает креатив с вырезанным товаром
     """
+    import os
     print("🎨 Создание креатива...")
     
     # Загружаем конфигурацию
@@ -324,54 +647,78 @@ def create_creative(config_file: Optional[str] = None):
     
     print("✅ Добавлены брендовые полосы")
     
-    # 3. Вырезаем товар с прозрачным фоном
-    product_path = "images/image.jpeg"
+    # 3. Оптимизируем и вырезаем товар с прозрачным фоном
+    if product_path is None:
+        # Пытаемся получить путь из конфигурации
+        product_path = config.get("temp_product_path", "images/image.jpeg")
     if not os.path.exists(product_path):
         print(f"❌ Файл {product_path} не найден!")
         return None
     
+    # Оптимизируем изображение для обработки
+    print("🔄 Оптимизация изображения...")
+    optimized_path = optimize_image_for_processing(product_path, max_size=(2000, 2000))
+    
     print("🔄 Вырезаем товар с фона...")
-    product_nobg = remove_background_edge(product_path, "results/product_nobg.png", crop_transparent=True, background_color='transparent')
     
-    # 4. Размещаем вырезанный товар в правой части
-    # Динамические размеры на основе канваса
-    max_width = int(canvas_width * 0.6)  # 60% от ширины канваса
-    max_height = canvas_height - (stripe_height * 2) - 20  # Высота минус полосы минус отступы
-    
-    # Используем оригинальные пропорции изображения для правильного масштабирования
-    original_width, original_height = product_nobg.size
-    aspect_ratio = original_width / original_height
-    
-    print(f"   - Оригинальные размеры: {original_width}x{original_height}")
-    print(f"   - Соотношение сторон: {aspect_ratio:.2f}")
-    
-    # Вычисляем размеры с сохранением пропорций - используем максимально возможный размер
-    if max_width / aspect_ratio <= max_height:
-        # Ограничиваем по ширине - используем всю ширину
-        target_width = max_width
-        target_height = int(max_width / aspect_ratio)
+    # Проверяем, есть ли уже файл без фона
+    nobg_path = "results/product_nobg.png"
+    if os.path.exists(nobg_path):
+        print("✅ Используем существующий файл без фона")
+        product_nobg = Image.open(nobg_path)
     else:
-        # Ограничиваем по высоте - используем максимальную высоту с отступами
-        target_height = max_height
-        target_width = int(max_height * aspect_ratio)
+        print("🔄 Создаем новый файл без фона...")
+        # Улучшенные параметры для вырезки фона
+        product_nobg = remove_background_edge(
+            optimized_path, 
+            nobg_path, 
+            edge_threshold=40,  # Более чувствительное обнаружение краев
+            feather_margin=20,  # Больше размытие для мягких краев
+            crop_transparent=True, 
+            background_color='transparent'
+        )
     
-    product_resized = product_nobg.resize((target_width, target_height), Image.Resampling.LANCZOS)
+    # 4. Умное размещение товара с автоматическим масштабированием
+    print("🔄 Умное масштабирование товара...")
     
-    # Размещаем ближе к правому краю
-    x_pos = canvas_width - target_width - 10  # Отступ 10px от правого края
-    # Центрируем между зелеными полосами
-    available_height = canvas_height - (stripe_height * 2)  # Учитываем две полосы
-    y_pos = stripe_height + (available_height - target_height) // 2  # Центрируем в доступной области
+    # Вычисляем доступную высоту (между полосами)
+    available_height = canvas_height - (stripe_height * 2) - 20  # Высота минус полосы минус отступы
     
-    # Если товар RGB (без альфа-канала), используем paste без маски
-    if product_resized.mode == 'RGB':
-        creative.paste(product_resized, (x_pos, y_pos))
+    # Используем новую функцию умного масштабирования
+    product_resized = smart_resize_product(
+        product_nobg, 
+        canvas_width, 
+        available_height, 
+        target_percent=100,  # 100% от доступного пространства (на всю высоту)
+        min_size=(200, 200)  # Большой минимальный размер
+    )
+    
+    # Вычисляем оптимальную позицию
+    x_pos, y_pos = calculate_optimal_position(
+        product_resized.size, 
+        (canvas_width, available_height), 
+        alignment="right", 
+        margins=(10, 0)
+    )
+    
+    # Корректируем Y позицию с учетом полос
+    y_pos += stripe_height
+    
+    # Оптимизируем изображение для вставки
+    print("🔄 Оптимизация прозрачности...")
+    optimized_product, preview = optimize_for_paste(product_resized, background_color)
+    
+    # Вставляем товар с улучшенной прозрачностью
+    if optimized_product.mode == 'RGB':
+        creative.paste(optimized_product, (x_pos, y_pos))
     else:
-        creative.paste(product_resized, (x_pos, y_pos), product_resized)
+        creative.paste(optimized_product, (x_pos, y_pos), optimized_product)
     print("✅ Товар размещен в правой части")
     
     # 5. Добавляем логотип согласно конфигурации
-    logo_path = "images/logo.png"
+    if logo_path is None:
+        # Пытаемся получить путь из конфигурации
+        logo_path = config.get("temp_logo_path", "images/logo.png")
     if os.path.exists(logo_path):
         logo = Image.open(logo_path)
         
@@ -415,7 +762,7 @@ def create_creative(config_file: Optional[str] = None):
         text_color = tuple(int(name_config["color"][i:i+2], 16) for i in (1, 3, 5))
         
         # Добавляем название с переносом строк
-        lines_count = add_text_to_creative(draw, product_name, (name_x, name_y), name_config["font_size"], text_color, name_config["alignment"], max_width)
+        lines_count = add_text_to_creative(draw, product_name, (name_x, name_y), name_config["font_size"], text_color, name_config["alignment"], max_width, bold=name_config["bold"], background_color=background_color)
         print("✅ Название товара добавлено")
     
     # 7.2. Цена
@@ -439,8 +786,8 @@ def create_creative(config_file: Optional[str] = None):
         text_color = tuple(int(price_config["color"][i:i+2], 16) for i in (1, 3, 5))
         
         # Капсульная обводка (если включена)
-        if price_config.get("capsule", {}).get("enabled", False):
-            capsule_config = price_config["capsule"]
+        capsule_config = price_config.get("capsule")
+        if capsule_config and capsule_config.get("enabled", False):
             capsule_color = tuple(int(capsule_config["color"][i:i+2], 16) for i in (1, 3, 5))
             thickness = capsule_config.get("thickness", 5)
             
@@ -482,12 +829,21 @@ def create_creative(config_file: Optional[str] = None):
                 creative.paste(temp_img, (outline_x - 5, outline_y - 5), temp_img)
         
         # Добавляем текст цены
-        add_text_to_creative(draw, price_text, (price_x, price_y), price_config["font_size"], text_color, price_config["alignment"], bold=price_config["bold"])
+        add_text_to_creative(draw, price_text, (price_x, price_y), price_config["font_size"], text_color, price_config["alignment"], bold=price_config["bold"], background_color=background_color)
         print("✅ Цена добавлена")
     
     
     # 8. Сохраняем результат
-    output_path = config.get("output_path", "results/out.png")
+    output_path = config.get("output_path") or "results/out.png"
+    
+    # Убеждаемся, что файл сохраняется в папку results/
+    if not output_path.startswith("results/"):
+        filename = os.path.basename(output_path)
+        output_path = f"results/{filename}"
+    
+    # Создаем папку results/ если её нет
+    os.makedirs("results", exist_ok=True)
+    
     creative.save(output_path)
     
     print(f"🎯 Креатив создан: {output_path}")

@@ -81,9 +81,17 @@ class CreativeGenerateRequest(BaseModel):
     logo_image_url: Optional[str] = Field(None, description="Прямая ссылка на логотип")
     config: Optional[CreativeConfig] = Field(None, description="Конфигурация креатива (опционально)")
 
+class CreativePreviewRequest(BaseModel):
+    logo_image_url: str = Field(..., description="Прямая ссылка на логотип")
+    config: Optional[CreativeConfig] = Field(None, description="Конфигурация креатива (опционально)")
+
 class CreativeResponse(BaseModel):
     success: bool = Field(..., description="Статус успешности операции")
     message: str = Field(..., description="Сообщение о результате")
     output_file: str = Field(..., description="Путь к сгенерированному файлу")
     logs: Optional[str] = Field(None, description="Логи генерации")
     config_used: Optional[CreativeConfig] = Field(None, description="Использованная конфигурация")
+
+class SimpleCreativeResponse(BaseModel):
+    success: bool = Field(..., description="Статус успешности операции")
+    file_url: str = Field(..., description="Прямая ссылка на файл")
