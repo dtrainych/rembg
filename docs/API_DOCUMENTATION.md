@@ -272,7 +272,7 @@ curl -X POST "http://localhost:7000/preview-creative" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-key-123" \
   -d '{
-    "logo_image_url": "file:///Users/admin/Sites/MOLINOS/rembg/images/logo.png"
+    "logo_image_url": "file:///app/images/logo.png"
   }'
 ```
 
@@ -282,7 +282,7 @@ curl -X POST "http://localhost:7000/preview-creative" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-key-123" \
   -d '{
-    "logo_image_url": "file:///Users/admin/Sites/MOLINOS/rembg/images/logo.png",
+    "logo_image_url": "file:///app/images/logo.png",
     "config": {
       "product_name": {
         "text": "Мой товар",
@@ -302,7 +302,7 @@ curl -X POST "http://localhost:7000/preview-creative" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-key-123" \
   -d '{
-    "logo_image_url": "file:///Users/admin/Sites/MOLINOS/rembg/images/logo.png",
+    "logo_image_url": "file:///app/images/logo.png",
     "config": {
       "brand_stripes": {
         "color": "#006400",
@@ -497,7 +497,7 @@ curl -X POST "http://localhost:7000/preview-creative" \
 
 ```json
 {
-  "logo_image_url": "file:///Users/admin/Sites/MOLINOS/rembg/images/logo.png"
+  "logo_image_url": "file:///app/images/logo.png"
 }
 ```
 
