@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException, Depends, Header
 from fastapi.responses import FileResponse
-from app.models.schemas import CreativePreviewRequest, SimpleCreativeResponse
+from app.models.schemas import CreativePreviewRequest, SimpleCreativeResponse, CreativeGenerateRequest, CreativeResponse
 import os
 import tempfile
 import shutil
@@ -36,6 +36,89 @@ async def root():
 async def health_check():
     return {"status": "healthy"}
 
+@app.post("/generate-creative", response_model=CreativeResponse)
+async def generate_creative(
+    request: CreativeGenerateRequest,
+    api_key: str = Depends(verify_api_key)
+):
+    """Генерация креатива на основе URL изображений"""
+    try:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            # Скачиваем изображения
+            product_path = os.path.join(temp_dir, "product.jpg")
+            logo_path = os.path.join(temp_dir, "logo.png")
+            
+            # Скачиваем товар
+            product_response = requests.get(request.product_image_url)
+            product_response.raise_for_status()
+            with open(product_path, 'wb') as f:
+                f.write(product_response.content)
+            
+            # Скачиваем логотип
+            if request.logo_image_url:
+                logo_response = requests.get(request.logo_image_url)
+                logo_response.raise_for_status()
+                with open(logo_path, 'wb') as f:
+                    f.write(logo_response.content)
+            
+            # Копируем в images/ директорию
+            images_dir = "images"
+            os.makedirs(images_dir, exist_ok=True)
+            
+            shutil.copy2(product_path, os.path.join(images_dir, "image.jpeg"))
+            if request.logo_image_url:
+                shutil.copy2(logo_path, os.path.join(images_dir, "logo.png"))
+            
+            # Подготавливаем конфигурацию
+            if request.config:
+                config_dict = request.config.model_dump(mode='python')
+            else:
+                config_dict = {}
+            
+            config_dict["output_path"] = "results/out.png"
+            
+            # Сохраняем конфигурацию
+            config_file = os.path.join(temp_dir, "config.json")
+            with open(config_file, 'w', encoding='utf-8') as f:
+                json.dump(config_dict, f, ensure_ascii=False, indent=2, default=str)
+            
+            # Запускаем create_creative.py
+            result = subprocess.run([
+                sys.executable, "app/core/image_processing/create_creative.py", config_file
+            ], capture_output=True, text=True, cwd=".")
+            
+            if result.returncode != 0:
+                raise HTTPException(
+                    status_code=500,
+                    detail=f"Creative generation failed: {result.stderr}"
+                )
+            
+            # Проверяем что файл создался
+            if not os.path.exists("results/out.png"):
+                raise HTTPException(
+                    status_code=500,
+                    detail="Creative file was not generated"
+                )
+            
+            return CreativeResponse(
+                success=True,
+                message="Creative generated successfully",
+                output_file="results/out.png",
+                logs=result.stdout,
+                config_used=request.config
+            )
+            
+    except requests.RequestException as e:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Failed to download image: {str(e)}"
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Creative generation failed: {str(e)}"
+        )
+
 @app.post("/preview-creative", response_model=SimpleCreativeResponse)
 async def preview_creative(
     request: CreativePreviewRequest,
@@ -63,22 +146,23 @@ async def preview_creative(
             # Обрабатываем логотип
             logo_path = os.path.join(temp_dir, "logo.png")
             
-            if request.logo_image_url.startswith('file://'):
-                # Локальный файл
-                local_path = request.logo_image_url.replace('file://', '')
-                if os.path.exists(local_path):
-                    shutil.copy2(local_path, logo_path)
+            # Base64 логотип
+            import base64
+            try:
+                # Убираем префикс data:image/...;base64, если есть
+                if ',' in request.logo_image_base64:
+                    base64_data = request.logo_image_base64.split(',')[1]
                 else:
-                    raise HTTPException(
-                        status_code=404,
-                        detail=f"Local logo file not found: {local_path}"
-                    )
-            else:
-                # URL - скачиваем
-                logo_response = requests.get(request.logo_image_url)
-                logo_response.raise_for_status()
+                    base64_data = request.logo_image_base64
+                
+                logo_data = base64.b64decode(base64_data)
                 with open(logo_path, 'wb') as f:
-                    f.write(logo_response.content)
+                    f.write(logo_data)
+            except Exception as e:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid base64 logo data: {str(e)}"
+                )
             
             # Создаем временные файлы
             images_dir = "images"

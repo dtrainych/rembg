@@ -19,14 +19,16 @@ X-API-Key: test-key-123
 
 **POST** `/generate-creative`
 
-Генерирует креатив с реальными изображениями товара и логотипа.
+Генерирует креатив с реальными изображениями товара и логотипа из URL.
+
+**Использование:** Для продакшена с реальными изображениями товаров.
 
 #### Параметры запроса
 
 | Поле | Тип | Обязательное | Описание |
 |------|-----|--------------|----------|
-| `product_image_url` | string | ✅ | URL изображения товара |
-| `logo_image_url` | string | ❌ | URL логотипа |
+| `product_image_url` | string | ✅ | URL изображения товара (https://) |
+| `logo_image_url` | string | ❌ | URL логотипа (https://) |
 | `config` | object | ❌ | Конфигурация креатива |
 
 #### Пример запроса
@@ -60,17 +62,19 @@ X-API-Key: test-key-123
 }
 ```
 
-### 2. Предварительный просмотр
+### 2. Предварительный просмотр (быстрый)
 
 **POST** `/preview-creative`
 
 Генерирует креатив с моковой картинкой товара для предварительного просмотра.
 
+**Использование:** Для быстрого тестирования и демонстрации без загрузки реальных изображений.
+
 #### Параметры запроса
 
 | Поле | Тип | Обязательное | Описание |
 |------|-----|--------------|----------|
-| `logo_image_url` | string | ✅ | URL логотипа |
+| `logo_image_url` | string | ✅ | URL логотипа (https:// или file://) |
 | `config` | object | ❌ | Конфигурация креатива |
 
 #### Пример запроса
@@ -96,12 +100,21 @@ X-API-Key: test-key-123
 ```json
 {
   "success": true,
-  "message": "Preview creative generated successfully",
-  "output_file": "results/preview_1758304210.png",
-  "logs": "🎨 Создание креатива...",
-  "config_used": { ... }
+  "file_url": "http://localhost:7000/download/preview.png"
 }
 ```
+
+## 🔄 Различия между endpoint'ами
+
+| Параметр | `/generate-creative` | `/preview-creative` |
+|----------|---------------------|-------------------|
+| **Назначение** | Реальная генерация | Быстрый предварительный просмотр |
+| **Изображение товара** | Загружается по URL | Используется моковое `images/image.jpeg` |
+| **Логотип** | URL (https://) | URL (https://) или локальный файл (file://) для тестирования |
+| **Ответ** | Полный (с логами, конфигурацией) | Упрощенный (только success + file_url) |
+| **Файл результата** | `results/out.png` | `results/preview.png` |
+| **Скорость** | Медленнее (скачивание) | Быстрее (локальные файлы) |
+| **Использование** | Продакшен | Тестирование, демо |
 
 ### 3. Скачивание файла
 
@@ -266,23 +279,14 @@ X-API-Key: test-key-123
 
 ## 🚀 Быстрые примеры
 
-### 1. Простой preview
+### 1. Генерация креатива (реальные изображения)
 ```bash
-curl -X POST "http://localhost:7000/preview-creative" \
+curl -X POST "http://localhost:7000/generate-creative" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-key-123" \
   -d '{
-    "logo_image_url": "file:///app/images/logo.png"
-  }'
-```
-
-### 2. Preview с кастомным текстом
-```bash
-curl -X POST "http://localhost:7000/preview-creative" \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: test-key-123" \
-  -d '{
-    "logo_image_url": "file:///app/images/logo.png",
+    "product_image_url": "https://example.com/product.jpg",
+    "logo_image_url": "https://example.com/logo.png",
     "config": {
       "product_name": {
         "text": "Мой товар",
@@ -296,17 +300,48 @@ curl -X POST "http://localhost:7000/preview-creative" \
   }'
 ```
 
-### 3. Preview с кастомными полосами
+### 2. Простой preview (быстрый)
 ```bash
 curl -X POST "http://localhost:7000/preview-creative" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-key-123" \
   -d '{
-    "logo_image_url": "file:///app/images/logo.png",
+    "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg=="
+  }'
+```
+
+> **Примечание:** Можно использовать либо `logo_image_url` (URL), либо `logo_image_base64` (base64)
+
+### 3. Preview с кастомным текстом (base64 логотип)
+```bash
+curl -X POST "http://localhost:7000/preview-creative" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: test-key-123" \
+  -d '{
+    "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAHggJ/PchI7wAAAABJRU5ErkJggg==",
+    "config": {
+      "product_name": {
+        "text": "Мой товар",
+        "font_size": 40
+      },
+      "price": {
+        "text": "1999",
+        "font_size": 60
+      }
+    }
+  }'
+```
+
+### 4. Preview с кастомными полосами
+```bash
+curl -X POST "http://localhost:7000/preview-creative" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: test-key-123" \
+  -d '{
+    "logo_image_url": "https://example.com/logo.png",
     "config": {
       "brand_stripes": {
-        "color": "#006400",
-        "height_percent": 15
+        "color": "#006400"
       },
       "product_name": {
         "text": "Премиум товар",
@@ -316,7 +351,8 @@ curl -X POST "http://localhost:7000/preview-creative" \
       "price": {
         "text": "2999",
         "font_size": 56,
-        "color": "#E74C3C"
+        "color": "#E74C3C",
+        "capsule": true
       }
     }
   }'
@@ -497,7 +533,7 @@ curl -X POST "http://localhost:7000/preview-creative" \
 
 ```json
 {
-  "logo_image_url": "file:///app/images/logo.png"
+  "logo_image_url": "https://example.com/logo.png"
 }
 ```
 

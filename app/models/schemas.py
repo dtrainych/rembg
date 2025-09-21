@@ -30,7 +30,7 @@ class BrandStripes(BaseModel):
 
 class LogoConfig(BaseModel):
     position: PositionEnum = Field(PositionEnum.TOP_LEFT, description="Позиция логотипа")
-    size_percent: int = Field(15, ge=5, le=30, description="Размер логотипа в процентах от ширины канваса")
+    size_percent: int = Field(40, ge=5, le=50, description="Размер логотипа в процентах от ширины канваса")
     margin_x: int = Field(20, ge=0, le=100, description="Отступ по X в пикселях")
     margin_y: int = Field(5, ge=0, le=100, description="Отступ по Y в пикселях")
 
@@ -59,7 +59,7 @@ class PriceConfig(TextConfig):
     bold: bool = Field(True, description="Жирный шрифт для цены")
     currency_format: CurrencyEnum = Field(CurrencyEnum.RUB, description="Формат валюты")
     margin_top: int = Field(20, ge=0, le=100, description="Отступ сверху от названия товара")
-    capsule: Optional[Dict[str, Any]] = Field(None, description="Настройки капсульной обводки")
+    capsule: Optional[bool] = Field(False, description="Включить капсульную обводку (цвет берется из brand_stripes)")
 
 class ContrastConfig(BaseModel):
     min_threshold: float = Field(4.5, ge=1.0, le=21.0, description="Минимальный порог контрастности (WCAG)")
@@ -82,7 +82,7 @@ class CreativeGenerateRequest(BaseModel):
     config: Optional[CreativeConfig] = Field(None, description="Конфигурация креатива (опционально)")
 
 class CreativePreviewRequest(BaseModel):
-    logo_image_url: str = Field(..., description="Прямая ссылка на логотип")
+    logo_image_base64: str = Field(..., description="Логотип в формате base64 (data:image/png;base64,...)")
     config: Optional[CreativeConfig] = Field(None, description="Конфигурация креатива (опционально)")
 
 class CreativeResponse(BaseModel):

@@ -13,6 +13,8 @@ services:
     environment:
       - PYTHONPATH=/app
       - API_KEY=test-key-123
+    extra_hosts:
+      - "laravel.local:host-gateway"
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:7000/health"]

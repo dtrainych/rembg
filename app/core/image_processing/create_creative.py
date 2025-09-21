@@ -786,10 +786,12 @@ def create_creative(config_file: Optional[str] = None, product_path: Optional[st
         text_color = tuple(int(price_config["color"][i:i+2], 16) for i in (1, 3, 5))
         
         # Капсульная обводка (если включена)
-        capsule_config = price_config.get("capsule")
-        if capsule_config and capsule_config.get("enabled", False):
-            capsule_color = tuple(int(capsule_config["color"][i:i+2], 16) for i in (1, 3, 5))
-            thickness = capsule_config.get("thickness", 5)
+        capsule_enabled = price_config.get("capsule", False)
+        if capsule_enabled:
+            # Используем цвет из brand_stripes
+            stripe_color = tuple(int(config["brand_stripes"]["color"][i:i+2], 16) for i in (1, 3, 5))
+            capsule_color = stripe_color
+            thickness = 5
             
             # Получаем размеры текста
             font = get_font(price_config["font_size"], bold=price_config["bold"])
