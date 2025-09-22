@@ -7,23 +7,26 @@
 ### Запуск API в Docker
 ```bash
 # Запуск API
-./start.sh
+cd docker && ./start.sh
+
+# Или напрямую через Docker Compose
+cd docker && docker-compose up -d
 
 # Проверка работы
-curl http://localhost:8000/health
+curl http://localhost:7000/health
 
 # Остановка
-./stop.sh
+cd docker && ./stop.sh
 ```
 
 ### Генерация креатива
 ```bash
-curl -X POST "http://localhost:8000/generate-creative" \
+curl -X POST "http://localhost:7000/generate-creative" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-key-123" \
   -d '{
     "product_image_url": "https://example.com/product.jpg",
-    "logo_image_url": "https://example.com/logo.png",
+    "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
     "product_name": "Мой товар",
     "price": "999"
   }'

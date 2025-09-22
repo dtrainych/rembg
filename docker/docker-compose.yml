@@ -2,14 +2,16 @@ version: '3.8'
 
 services:
   creative-api:
-    build: .
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
     ports:
       - "7000:7000"
     volumes:
       # Монтируем результаты для разработки
-      - ./results:/app/results
+      - ../results:/app/results
       # Монтируем код для hot reload (если нужно)
-      - ./app:/app/app
+      - ../app:/app/app
     environment:
       - PYTHONPATH=/app
       - API_KEY=test-key-123

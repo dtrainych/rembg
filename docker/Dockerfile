@@ -69,9 +69,9 @@ RUN useradd --create-home --shell /bin/bash app
 WORKDIR /app
 
 # Копируем код приложения
-COPY app/ ./app/
-COPY fonts/ ./fonts/
-COPY images/ ./images/
+COPY ../app/ ./app/
+COPY ../fonts/ ./fonts/
+COPY ../images/ ./images/
 
 # Создаем директории для результатов
 RUN mkdir -p results && chown -R app:app /app

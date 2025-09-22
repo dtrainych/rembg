@@ -4,36 +4,36 @@
 
 ### 1. Запуск API
 ```bash
-# Запуск в Docker
-./start.sh
+# Запуск через скрипт
+cd docker && ./start.sh
 
-# Или через Docker Compose
-docker-compose up -d
+# Или напрямую через Docker Compose
+cd docker && docker-compose up -d
 ```
 
 ### 2. Проверка работы
 ```bash
 # Health check
-curl http://localhost:8000/health
+curl http://localhost:7000/health
 
 # API документация
-open http://localhost:8000/docs
+open http://localhost:7000/docs
 ```
 
 ### 3. Остановка
 ```bash
-# Остановка
-./stop.sh
+# Остановка через скрипт
+cd docker && ./stop.sh
 
-# Или через Docker Compose
-docker-compose down
+# Или напрямую через Docker Compose
+cd docker && docker-compose down
 ```
 
 ## Конфигурация
 
 ### Порты
-- **8000** - API сервер
-- **80** - Nginx (если используется)
+- **7000** - API сервер
+- **80** - Nginx
 
 ### Переменные окружения
 - `API_KEY` - ключ для авторизации (по умолчанию: test-key-123)
