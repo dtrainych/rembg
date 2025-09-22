@@ -19,7 +19,7 @@ def remove_background_hybrid(input_path, output_path=None):
     """
     try:
         # Запускаем гибридный скрипт
-        script_path = "/app/remove_bg_hybrid.py"
+        script_path = "/app/app/core/image_processing/remove_bg_hybrid.py"
         
         # Временно изменяем пути для скрипта
         temp_input = input_path

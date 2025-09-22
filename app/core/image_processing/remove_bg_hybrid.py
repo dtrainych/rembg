@@ -142,28 +142,6 @@ def remove_background_hybrid(input_path, output_path=None):
         print(f"❌ Ошибка при удалении фона: {str(e)}")
         return None
 
-def create_white_background_test(image_path, output_path):
-    """Создает изображение с белым фоном для тестирования"""
-    try:
-        # Загружаем изображение
-        img = Image.open(image_path)
-        
-        # Конвертируем в RGBA если нужно
-        if img.mode != 'RGBA':
-            img = img.convert('RGBA')
-        
-        # Создаем белый фон
-        white_bg = Image.new('RGB', img.size, (255, 255, 255))  # Белый фон
-        
-        # Вставляем изображение на белый фон
-        white_bg.paste(img, (0, 0), img)
-        
-        # Сохраняем результат
-        white_bg.save(output_path)
-        print(f"✅ Создан тест с белым фоном: {output_path}")
-        
-    except Exception as e:
-        print(f"❌ Ошибка: {e}")
 
 def main():
     """Основная функция для запуска из командной строки"""
@@ -187,10 +165,6 @@ def main():
         print("-" * 50)
         print("🎉 Готово! Фон удален с защитой краев.")
         print(f"📁 Результат сохранен в: {output_image}")
-        
-        # Создаем тест с белым фоном
-        white_test_path = output_image.replace('.png', '_white_bg.png')
-        create_white_background_test(output_image, white_test_path)
     else:
         print("❌ Не удалось удалить фон")
 

@@ -72,7 +72,6 @@ WORKDIR /app
 COPY app/ ./app/
 COPY fonts/ ./fonts/
 COPY images/ ./images/
-COPY remove_bg_hybrid.py ./
 
 # Создаем директории для результатов
 RUN mkdir -p results && chown -R app:app /app

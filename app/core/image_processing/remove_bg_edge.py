@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Скрипт для аккуратного вырезания объекта
+Оригинальный скрипт для аккуратного вырезания объекта
 Находит только края объекта и создает маску вокруг них
 """
 
@@ -50,217 +50,150 @@ def create_color_mask(image_array, bg_color=(255, 255, 255), color_threshold=30)
     
     Args:
         image_array: numpy.ndarray - изображение
-        bg_color: цвет фона (R, G, B)
+        bg_color: цвет фона для сравнения
         color_threshold: порог цветового различия
         
     Returns:
-        numpy.ndarray: маска (0-1)
-    """
-    # Вычисляем цветовое различие от фона
-    color_diff = np.sqrt(np.sum((image_array - bg_color)**2, axis=2))
-    
-    # Создаем маску объекта
-    object_mask = color_diff > color_threshold
-    
-    # Заполняем отверстия
-    filled_mask = ndimage.binary_fill_holes(object_mask)
-    
-    # Расширяем маску
-    expanded_mask = ndimage.binary_dilation(filled_mask, structure=np.ones((15, 15)))
-    
-    # Сглаживаем края
-    smooth_mask = ndimage.gaussian_filter(expanded_mask.astype(np.float32), sigma=5)
-    
-    # Нормализуем
-    smooth_mask = np.clip(smooth_mask, 0, 1)
-    
-    return smooth_mask
-
-def create_edge_mask(image_array, edge_threshold=50, feather_margin=15):
-    """
-    Создает маску вокруг краев объекта
-    
-    Args:
-        image_array: numpy.ndarray - изображение
-        edge_threshold: порог для определения краев
-        feather_margin: размер размытия краев
-        
-    Returns:
-        numpy.ndarray: маска (0-1)
+        numpy.ndarray: маска объекта
     """
     h, w = image_array.shape[:2]
     
-    # Находим края объекта
-    edge_mask = find_object_edges(image_array, edge_threshold)
+    # Вычисляем цветовое расстояние от фона
+    color_diff = np.sqrt(np.sum((image_array - bg_color)**2, axis=2))
     
-    # Создаем маску, которая включает область внутри краев
-    # Заполняем отверстия внутри краев
-    filled_mask = ndimage.binary_fill_holes(edge_mask)
+    # Создаем маску на основе цветового различия
+    color_mask = color_diff > color_threshold
     
-    # Расширяем маску немного внутрь, чтобы захватить весь объект
-    expanded_mask = ndimage.binary_dilation(filled_mask, structure=np.ones((10, 10)))
-    
-    # Сглаживаем края
-    smooth_mask = ndimage.gaussian_filter(expanded_mask.astype(np.float32), sigma=feather_margin/3)
-    
-    # Нормализуем
-    smooth_mask = np.clip(smooth_mask, 0, 1)
-    
-    return smooth_mask
-
-def crop_transparent_background(image):
-    """
-    Обрезает прозрачный фон со всех сторон, оставляя только непрозрачные области
-    
-    Args:
-        image: PIL.Image - изображение с альфа-каналом
-        
-    Returns:
-        PIL.Image: обрезанное изображение
-    """
-    # Конвертируем в numpy array
-    img_array = np.array(image)
-    
-    # Определяем режим изображения
-    if img_array.shape[2] == 4:
-        # RGBA изображение
-        alpha = img_array[:, :, 3]
-        rows_with_content = np.any(alpha > 0, axis=1)
-        cols_with_content = np.any(alpha > 0, axis=0)
-        mode = 'RGBA'
-    elif img_array.shape[2] == 3:
-        # RGB изображение - ищем не белые области
-        non_white_mask = (img_array != 255).any(axis=2)
-        rows_with_content = np.any(non_white_mask, axis=1)
-        cols_with_content = np.any(non_white_mask, axis=0)
-        mode = 'RGB'
-    else:
-        # Если нет альфа-канала, возвращаем оригинал
-        return image
-    
-    if not np.any(rows_with_content) or not np.any(cols_with_content):
-        # Если нет контента, возвращаем оригинал
-        return image
-    
-    # Находим границы
-    top = np.argmax(rows_with_content)
-    bottom = len(rows_with_content) - np.argmax(rows_with_content[::-1])
-    left = np.argmax(cols_with_content)
-    right = len(cols_with_content) - np.argmax(cols_with_content[::-1])
-    
-    # Обрезаем изображение
-    cropped_array = img_array[top:bottom, left:right]
-    
-    # Создаем новое изображение
-    cropped_image = Image.fromarray(cropped_array, mode)
-    
-    print(f"   - Обрезано: {image.size} -> {cropped_image.size}")
-    print(f"   - Удалено: {image.size[0] - cropped_image.size[0]}x{image.size[1] - cropped_image.size[1]} пикселей")
-    
-    return cropped_image
+    return color_mask
 
 def remove_background_edge(input_path, output_path=None, edge_threshold=50, feather_margin=15, crop_transparent=True, background_color='transparent'):
     """
-    Удаляет фон, сохраняя белые области внутри объекта
-    
-    Args:
-        input_path: путь к входному изображению
-        output_path: путь для сохранения результата
-        edge_threshold: порог для определения краев
-        feather_margin: размер размытия краев
-        crop_transparent: обрезать прозрачный фон
-        background_color: цвет фона ('transparent', 'white', 'black')
+    Простой алгоритм удаления фона - только фильтр Собеля
     """
-    if output_path is None:
-        # Создаем имя выходного файла
-        name_parts = input_path.rsplit('.', 1)
-        output_path = f"{name_parts[0]}_nobg_edge.png"
-    
-    print(f"Обработка изображения: {input_path}")
-    
-    # Загружаем изображение
-    input_image = Image.open(input_path)
-    print(f"Размер изображения: {input_image.size}")
-    
-    # Конвертируем в RGB если нужно
-    if input_image.mode != 'RGB':
-        input_image = input_image.convert('RGB')
-    
-    # Конвертируем в numpy array
-    img_array = np.array(input_image)
-    
-    # Создаем маску краев
-    print(f"Создание маски краев (порог: {edge_threshold}, размытие: {feather_margin}px)...")
-    mask = create_edge_mask(img_array, edge_threshold, feather_margin)
-    
-    # Создаем RGBA изображение
-    h, w = img_array.shape[:2]
-    rgba = np.zeros((h, w, 4), dtype=np.uint8)
-    
-    # Применяем маску к альфа-каналу
-    rgba[:, :, 3] = (mask * 255).astype(np.uint8)
-    
-    # Устанавливаем фон в зависимости от параметра
-    if background_color == 'white':
-        # Белый фон - создаем RGB изображение без альфа-канала
-        rgb = np.full((h, w, 3), 255, dtype=np.uint8)  # Белый фон
-        # Копируем RGB каналы из исходного изображения только для непрозрачных областей
-        opaque_mask = mask >= 0.95
-        rgb[opaque_mask, :3] = img_array[opaque_mask]
-        # Создаем RGB изображение
-        result_image = Image.fromarray(rgb, 'RGB')
-    elif background_color == 'black':
-        # Черный фон - создаем RGB изображение без альфа-канала
-        rgb = np.zeros((h, w, 3), dtype=np.uint8)  # Черный фон
-        # Копируем RGB каналы из исходного изображения только для непрозрачных областей
-        opaque_mask = mask >= 0.95
-        rgb[opaque_mask, :3] = img_array[opaque_mask]
-        # Создаем RGB изображение
-        result_image = Image.fromarray(rgb, 'RGB')
-    else:
-        # Прозрачный фон (по умолчанию)
-        # Сначала делаем все белым
-        rgba[:, :, :3] = 255
-        # Копируем RGB каналы из исходного изображения только для непрозрачных областей
-        opaque_mask = mask >= 0.95
-        rgba[opaque_mask, :3] = img_array[opaque_mask]
+    try:
+        print(f"🔄 Обрабатываем изображение: {input_path}")
+        
+        # Загружаем изображение
+        image = Image.open(input_path)
+        print(f"📷 Формат изображения: {image.format}")
+        print(f"📏 Размер: {image.size}")
+        print(f"🎨 Режим: {image.mode}")
+        
+        # Конвертируем в RGB если нужно
+        if image.mode != 'RGB':
+            if image.mode == 'RGBA':
+                # Создаем белый фон для RGBA
+                background = Image.new('RGB', image.size, (255, 255, 255))
+                background.paste(image, mask=image.split()[-1])
+                image = background
+            else:
+                image = image.convert('RGB')
+        
+        # Конвертируем в numpy array
+        image_array = np.array(image)
+        
+        print("🔍 Анализ контраста - защита товара...")
+        
+        # Конвертируем в оттенки серого
+        gray = np.mean(image_array, axis=2)
+        
+        # Анализ локального контраста
+        from scipy.ndimage import uniform_filter
+        local_mean = uniform_filter(gray, size=5)
+        local_std = uniform_filter(gray**2, size=5) - local_mean**2
+        local_std = np.sqrt(local_std)
+        
+        # Нормализуем контраст
+        contrast = local_std / (local_mean + 1e-6)
+        contrast = contrast / contrast.max()
+        
+        # Низкий порог контраста - только четкие границы
+        edge_mask = contrast > 0.05
+        
+        # Минимальное расширение
+        edge_mask = ndimage.binary_dilation(edge_mask, structure=np.ones((1, 1)))
+        
+        # НЕ заполняем - только края
+        filled_mask = edge_mask
+        
+        print("🛡️ Защита товара - только контрастные границы")
+        
+        # Размытие краев
+        if feather_margin > 0:
+            print(f"🔄 Размываем края...")
+            blurred_mask = ndimage.gaussian_filter(filled_mask.astype(float), sigma=feather_margin/3)
+            alpha_channel = (blurred_mask * 255).astype(np.uint8)
+        else:
+            alpha_channel = (filled_mask * 255).astype(np.uint8)
+        
         # Создаем RGBA изображение
-        result_image = Image.fromarray(rgba, 'RGBA')
-    
-    # Обрезаем прозрачный фон если нужно
-    if crop_transparent:
-        print("Обрезка прозрачного фона...")
-        result_image = crop_transparent_background(result_image)
-    
-    # Сохраняем результат
-    result_image.save(output_path)
-    print(f"Результат сохранен: {output_path}")
-    
-    # Выводим статистику
-    alpha = rgba[:, :, 3]
-    print(f"Прозрачных пикселей: {np.sum(alpha == 0)}")
-    print(f"Непрозрачных пикселей: {np.sum(alpha == 255)}")
-    print(f"Полупрозрачных пикселей: {np.sum((alpha > 0) & (alpha < 255))}")
-    
-    return output_path
+        result_array = np.zeros((image_array.shape[0], image_array.shape[1], 4), dtype=np.uint8)
+        result_array[:, :, :3] = image_array
+        result_array[:, :, 3] = alpha_channel
+        
+        # Белая обводка
+        transparent_pixels = alpha_channel < 128
+        result_array[transparent_pixels, 0] = 255
+        result_array[transparent_pixels, 1] = 255
+        result_array[transparent_pixels, 2] = 255
+        
+        # Создаем PIL изображение
+        result_image = Image.fromarray(result_array, 'RGBA')
+        
+        # Обрезка
+        if crop_transparent:
+            print("🔄 Обрезка прозрачного фона...")
+            bbox = result_image.getbbox()
+            if bbox:
+                result_image = result_image.crop(bbox)
+                print(f"   - Обрезано: {image.size} -> {result_image.size}")
+        
+        # Сохраняем
+        if output_path:
+            result_image.save(output_path)
+            print(f"💾 Результат сохранен: {output_path}")
+        
+        print(f"✅ Фон удален: {output_path or 'в памяти'}")
+        print(f"   - Размер: {result_image.size}")
+        print(f"   - Режим: {result_image.mode}")
+        
+        return result_image
+        
+    except Exception as e:
+        print(f"❌ Ошибка при удалении фона: {str(e)}")
+        return None
 
 def main():
+    """Основная функция для запуска из командной строки"""
     if len(sys.argv) < 2:
-        print("Использование: python3 remove_bg_edge.py <путь_к_изображению> [путь_для_сохранения] [порог_краев] [размытие]")
-        sys.exit(1)
+        print("Использование: python remove_bg_edge_original.py <input_image> [output_image]")
+        print("Пример: python remove_bg_edge_original.py image.jpg result.png")
+        return
     
-    input_path = sys.argv[1]
-    output_path = sys.argv[2] if len(sys.argv) > 2 else None
-    edge_threshold = int(sys.argv[3]) if len(sys.argv) > 3 else 50
-    feather_margin = int(sys.argv[4]) if len(sys.argv) > 4 else 15
+    input_image = sys.argv[1]
+    output_image = sys.argv[2] if len(sys.argv) > 2 else "result_no_bg.png"
     
-    try:
-        result_path = remove_background_edge(input_path, output_path, edge_threshold, feather_margin)
-        print("✅ Фон успешно удален (маска краев)!")
-        print(f"📁 Результат: {result_path}")
-    except Exception as e:
-        print(f"❌ Ошибка: {e}")
-        sys.exit(1)
+    print("🎨 Удаление фона с помощью анализа краев...")
+    print(f"📥 Исходный файл: {input_image}")
+    print(f"📤 Результат: {output_image}")
+    print("-" * 50)
+    
+    # Удаляем фон
+    result = remove_background_edge(
+        input_image, 
+        output_image,
+        edge_threshold=50,
+        feather_margin=15,
+        crop_transparent=True,
+        background_color='transparent'
+    )
+    
+    if result:
+        print("-" * 50)
+        print("🎉 Готово! Фон удален с помощью анализа краев.")
+        print(f"📁 Результат сохранен в: {output_image}")
+    else:
+        print("❌ Не удалось удалить фон")
 
 if __name__ == "__main__":
     main()

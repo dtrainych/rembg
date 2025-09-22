@@ -8,22 +8,34 @@
 rembg/
 ├── app/                          # FastAPI приложение
 │   ├── main.py                   # Основной файл приложения
+│   ├── models/                   # Pydantic модели
+│   │   └── schemas.py            # Схемы запросов/ответов
 │   └── core/                     # Основная логика
 │       └── image_processing/     # Обработка изображений
 │           ├── create_creative.py    # Генерация креатива
-│           └── remove_bg_edge.py     # Вырезка фона
+│           ├── remove_bg_hybrid.py   # Гибридный алгоритм (основной)
+│           ├── remove_bg_rembg.py    # Тестирование rembg моделей
+│           └── remove_bg_edge.py     # Edge-алгоритм (резерв)
 ├── images/                       # Исходные изображения
 │   ├── image.jpeg               # Товар
 │   ├── logo.png                 # Логотип
-│   └── dog.png                  # Собака (не используется)
+│   ├── 1.webp                   # Товар с Wildberries
+│   └── 2.png                    # Дополнительный товар
 ├── results/                      # Результаты
 │   ├── out.png                  # Готовый креатив
-│   └── product_nobg.png         # Товар без фона
+│   ├── product_nobg.png         # Товар без фона
+│   └── hybrid_*.png             # Тестовые результаты
 ├── docs/                         # Документация
 │   ├── API_DESIGN.md            # Дизайн API
-│   ├── IMPLEMENTATION_PLAN.md   # План реализации
-│   ├── TESTING.md               # Тестирование
-│   └── USAGE.md                 # Использование
+│   ├── API_DOCUMENTATION.md     # Документация API
+│   ├── IMPLEMENTATION_PLAN.md   # План реализации + алгоритм
+│   ├── ROADMAP.md               # Дорожная карта
+│   └── TESTING.md               # Тестирование
+├── fonts/                        # Шрифты
+│   ├── Roboto-Bold.ttf          # Жирный шрифт
+│   └── Roboto-Regular.ttf       # Обычный шрифт
+├── docker-compose.yml           # Docker Compose
+├── Dockerfile                   # Docker образ
 └── requirements.txt             # Зависимости
 ```
 

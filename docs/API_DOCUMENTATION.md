@@ -28,7 +28,7 @@ X-API-Key: test-key-123
 | Поле | Тип | Обязательное | Описание |
 |------|-----|--------------|----------|
 | `product_image_url` | string | ✅ | URL изображения товара (https://) |
-| `logo_image_url` | string | ❌ | URL логотипа (https://) |
+| `logo_image_base64` | string | ✅ | Логотип в формате base64 (data:image/png;base64,...) |
 | `config` | object | ❌ | Конфигурация креатива |
 
 #### Пример запроса
@@ -36,7 +36,7 @@ X-API-Key: test-key-123
 ```json
 {
   "product_image_url": "https://example.com/product.jpg",
-  "logo_image_url": "https://example.com/logo.png",
+  "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
   "config": {
     "product_name": {
       "text": "Название товара",
