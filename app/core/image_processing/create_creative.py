@@ -13,28 +13,28 @@ import io
 import subprocess
 from typing import Dict, Any, Optional
 
-def remove_background_rembg(input_path, output_path=None):
+def remove_background_hybrid(input_path, output_path=None):
     """
-    Удаляет фон с изображения используя отдельный rembg скрипт
+    Удаляет фон с изображения используя гибридный алгоритм с защитой краев
     """
     try:
-        # Запускаем rembg скрипт
-        script_path = os.path.join(os.path.dirname(__file__), "remove_bg_rembg.py")
+        # Запускаем гибридный скрипт
+        script_path = "/app/remove_bg_hybrid.py"
         
         # Временно изменяем пути для скрипта
         temp_input = input_path
-        temp_output = output_path or "temp_nobg.png"
+        temp_output = output_path or "temp_nobg_hybrid.png"
         
         # Запускаем скрипт из корневой директории проекта
         result = subprocess.run([
             sys.executable, script_path, temp_input, temp_output
         ], capture_output=False, text=True, cwd="/app")
         
-        print(f"🔍 rembg скрипт завершился с кодом: {result.returncode}")
+        print(f"🔍 Гибридный скрипт завершился с кодом: {result.returncode}")
         print(f"📁 Ищем файл: {temp_output}")
         
         if result.returncode != 0:
-            print(f"⚠️ rembg скрипт завершился с ошибкой: {result.stderr}")
+            print(f"⚠️ Гибридный скрипт завершился с ошибкой: {result.stderr}")
             return None
         
         # Загружаем результат - проверяем все возможные пути
@@ -49,19 +49,19 @@ def remove_background_rembg(input_path, output_path=None):
         for search_path in search_paths:
             if os.path.exists(search_path):
                 result_image = Image.open(search_path)
-                print(f"✅ Фон удален с помощью rembg: {search_path}")
+                print(f"✅ Фон удален с помощью гибридного алгоритма: {search_path}")
                 print(f"   - Размер: {result_image.size}")
                 print(f"   - Режим: {result_image.mode}")
                 return result_image
         
-        print(f"❌ rembg скрипт не создал выходной файл")
+        print(f"❌ Гибридный скрипт не создал выходной файл")
         print(f"   - Искали пути: {search_paths}")
         print(f"   - Рабочая директория: {os.getcwd()}")
         print(f"   - Файлы в results: {os.listdir('results') if os.path.exists('results') else 'папка не существует'}")
         return None
             
     except Exception as e:
-        print(f"❌ Ошибка при запуске rembg скрипта: {str(e)}")
+        print(f"❌ Ошибка при запуске гибридного скрипта: {str(e)}")
         return None
 
 def remove_background_edge(input_path, output_path=None, edge_threshold=50, feather_margin=15, crop_transparent=True, background_color='transparent'):
@@ -741,14 +741,10 @@ def create_creative(config_file: Optional[str] = None, product_path: Optional[st
     
     print("🔄 Вырезаем товар с фона...")
     
-    # Удаляем фон с помощью старого алгоритма (до rembg)
-    product_nobg = remove_background_edge_old(
+    # Удаляем фон с помощью гибридного алгоритма с защитой краев
+    product_nobg = remove_background_hybrid(
         optimized_path, 
-        "results/product_nobg.png", 
-        edge_threshold=50,  # Стандартные параметры
-        feather_margin=15,   # Стандартные параметры
-        crop_transparent=True, 
-        background_color='transparent'
+        "results/product_nobg.png"
     )
     
     # 4. Умное размещение товара с автоматическим масштабированием

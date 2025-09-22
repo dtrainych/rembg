@@ -1,5 +1,92 @@
 # План реализации Creative Generator API
 
+## Алгоритм удаления фона
+
+### Гибридный подход с защитой краев
+
+Система использует гибридный алгоритм удаления фона, который сочетает AI-обработку с защитой краев товара:
+
+#### 1. Детекция краев товара (щадящий режим)
+```python
+def find_product_edges(image_array):
+    # Конвертация в оттенки серого
+    gray = cv2.cvtColor(image_array, cv2.COLOR_RGB2GRAY)
+    
+    # Мягкие параметры Canny для щадящей детекции
+    edges = cv2.Canny(gray, 30, 100)  # Низкие пороги
+    
+    # Морфологические операции для соединения разрывов
+    kernel = np.ones((2,2), np.uint8)
+    edges = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, kernel)
+    
+    # Минимальное расширение краев
+    edges = cv2.dilate(edges, kernel, iterations=1)
+    
+    # Анализ локальной вариации для защиты внутренних областей
+    local_variance = uniform_filter(gray**2, size=5) - uniform_filter(gray, size=5)**2
+    low_variance_mask = local_variance < np.percentile(local_variance, 25)
+    
+    # Объединение краев и внутренних областей
+    combined_edges = edges | (low_variance_mask * 255).astype(np.uint8)
+    
+    return combined_edges
+```
+
+#### 2. Создание защитной маски
+```python
+def create_protection_mask(image_array, edge_mask):
+    # Поиск контуров товара
+    contours, _ = cv2.findContours(edge_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    
+    # Выбор самого большого контура (основной товар)
+    largest_contour = max(contours, key=cv2.contourArea)
+    
+    # Создание маски для товара
+    mask = np.zeros(image_array.shape[:2], dtype=np.uint8)
+    cv2.fillPoly(mask, [largest_contour], 255)
+    
+    # Щадящее расширение маски
+    kernel = np.ones((10, 10), np.uint8)
+    protection_mask = cv2.erode(mask, kernel, iterations=1)
+    
+    # Расширение наружу для защиты краев
+    expand_kernel = np.ones((5, 5), np.uint8)
+    protection_mask = cv2.dilate(protection_mask, expand_kernel, iterations=1)
+    
+    return protection_mask > 0
+```
+
+#### 3. AI-обработка с rembg
+```python
+# Применение AI-модели u2net для удаления фона
+session = new_session('u2net')
+output_data = remove(input_data, session=session)
+result_image = Image.open(io.BytesIO(output_data))
+```
+
+#### 4. Защита краев товара
+```python
+# Восстановление оригинальных пикселей в защищенных областях
+if result_image.mode == 'RGBA':
+    alpha_channel = result_array[:, :, 3]
+    protected_pixels = protection_mask & (alpha_channel < 255)
+    
+    # Замена защищенных пикселей на оригинальные
+    if image_array.shape[2] == 3:  # RGB
+        result_array[protected_pixels, :3] = image_array[protected_pixels]
+    else:  # RGBA
+        result_array[protected_pixels, :3] = image_array[protected_pixels, :3]
+    
+    result_array[protected_pixels, 3] = 255  # Полная непрозрачность
+```
+
+#### Преимущества алгоритма:
+- ✅ **Защита краев** - предотвращает обрезание товара
+- ✅ **AI-точность** - использует rembg для качественного удаления фона
+- ✅ **Щадящий режим** - мягкие параметры детекции краев
+- ✅ **Защита внутренних областей** - сохраняет серые части товара
+- ✅ **Восстановление пикселей** - восстанавливает оригинальные цвета в защищенных зонах
+
 ## Этап 1: Подготовка инфраструктуры (1-2 дня)
 
 ### 1.1 Создание структуры проекта
