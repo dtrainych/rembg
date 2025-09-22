@@ -11,28 +11,28 @@ import io
 import sys
 import numpy as np
 
-def remove_background_rembg(input_path, output_path=None):
+def remove_background_rembg(input_path, output_path=None, model_name='u2net'):
     """
-    Удаляет фон с изображения используя rembg
+    Удаляет фон с изображения используя rembg с разными моделями
     
     Args:
         input_path (str): Путь к исходному изображению
         output_path (str): Путь для сохранения результата (опционально)
+        model_name (str): Модель для использования ('u2net', 'u2netp', 'silueta', 'u2net_human_seg')
         
     Returns:
         PIL.Image: Изображение без фона
     """
     try:
         print(f"🔄 Обрабатываем изображение: {input_path}")
+        print(f"🤖 Используем модель: {model_name}")
 
         # Читаем исходное изображение
         with open(input_path, 'rb') as input_file:
             input_data = input_file.read()
 
-        print("🤖 Используем AI для удаления фона...")
-
-        # Используем модель u2net для лучшего качества
-        session = new_session('u2net')
+        # Используем выбранную модель
+        session = new_session(model_name)
         output_data = remove(input_data, session=session)
 
         # Создаем PIL изображение из результата
@@ -76,23 +76,59 @@ def create_white_background_test(image_path, output_path):
     except Exception as e:
         print(f"❌ Ошибка: {e}")
 
+def test_all_models(input_path):
+    """Тестирует все доступные модели rembg"""
+    models = ['u2net', 'u2netp', 'silueta', 'u2net_human_seg']
+    
+    print("🧪 Тестируем все модели rembg...")
+    print(f"📥 Исходный файл: {input_path}")
+    print("-" * 50)
+    
+    for model in models:
+        try:
+            output_path = f"results/test_{model}.png"
+            print(f"\n🔄 Тестируем модель: {model}")
+            
+            result = remove_background_rembg(input_path, output_path, model)
+            
+            if result:
+                # Создаем тест с белым фоном
+                white_test_path = output_path.replace('.png', '_white_bg.png')
+                create_white_background_test(output_path, white_test_path)
+                print(f"✅ Модель {model} - успешно")
+            else:
+                print(f"❌ Модель {model} - ошибка")
+                
+        except Exception as e:
+            print(f"❌ Модель {model} - ошибка: {e}")
+
 def main():
     """Основная функция для запуска из командной строки"""
     if len(sys.argv) < 2:
-        print("Использование: python remove_bg_rembg_new.py <input_image> [output_image]")
-        print("Пример: python remove_bg_rembg_new.py image.jpg result.png")
+        print("Использование: python remove_bg_rembg_new.py <input_image> [output_image] [model]")
+        print("Пример: python remove_bg_rembg_new.py image.jpg result.png u2netp")
+        print("Модели: u2net, u2netp, silueta, u2net_human_seg")
+        print("Для тестирования всех моделей: python remove_bg_rembg_new.py image.jpg --test-all")
         return
     
     input_image = sys.argv[1]
+    
+    # Проверяем режим тестирования всех моделей
+    if len(sys.argv) > 2 and sys.argv[2] == '--test-all':
+        test_all_models(input_image)
+        return
+    
     output_image = sys.argv[2] if len(sys.argv) > 2 else "result_no_bg.png"
+    model_name = sys.argv[3] if len(sys.argv) > 3 else 'u2net'
     
     print("🎨 Удаление фона с помощью rembg...")
     print(f"📥 Исходный файл: {input_image}")
     print(f"📤 Результат: {output_image}")
+    print(f"🤖 Модель: {model_name}")
     print("-" * 50)
     
     # Удаляем фон
-    result = remove_background_rembg(input_image, output_image)
+    result = remove_background_rembg(input_image, output_image, model_name)
     
     if result:
         print("-" * 50)
