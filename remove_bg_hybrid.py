@@ -15,30 +15,40 @@ from scipy import ndimage
 
 def find_product_edges(image_array):
     """
-    Находит края товара для защиты от удаления
+    Находит края товара для защиты от удаления (щадящий подход)
     """
-    print("🔍 Анализируем края товара...")
+    print("🔍 Анализируем края товара (щадящий режим)...")
     
     # Конвертируем в оттенки серого
     gray = cv2.cvtColor(image_array, cv2.COLOR_RGB2GRAY)
     
-    # Используем Canny для детекции краев
-    edges = cv2.Canny(gray, 50, 150)
+    # Более мягкие параметры Canny для щадящей детекции
+    edges = cv2.Canny(gray, 30, 100)  # Более низкие пороги
     
     # Морфологические операции для соединения разрывов
-    kernel = np.ones((3,3), np.uint8)
+    kernel = np.ones((2,2), np.uint8)  # Меньший kernel
     edges = cv2.morphologyEx(edges, cv2.MORPH_CLOSE, kernel)
     
-    # Расширяем края для создания защитной зоны
-    edges = cv2.dilate(edges, kernel, iterations=2)
+    # Меньше расширяем края - только 1 итерация
+    edges = cv2.dilate(edges, kernel, iterations=1)
     
-    return edges
+    # Дополнительно: находим области с низкой вариацией (внутренние части товара)
+    from scipy.ndimage import uniform_filter
+    local_variance = uniform_filter(gray**2, size=5) - uniform_filter(gray, size=5)**2
+    
+    # Области с низкой вариацией = внутренние части товара
+    low_variance_mask = local_variance < np.percentile(local_variance, 25)
+    
+    # Объединяем края и внутренние области
+    combined_edges = edges | (low_variance_mask * 255).astype(np.uint8)
+    
+    return combined_edges
 
 def create_protection_mask(image_array, edge_mask):
     """
-    Создает маску защиты на основе краев товара
+    Создает щадящую защитную маску на основе краев товара
     """
-    print("🛡️ Создаем защитную маску...")
+    print("🛡️ Создаем щадящую защитную маску...")
     
     # Находим контуры
     contours, _ = cv2.findContours(edge_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
@@ -54,9 +64,13 @@ def create_protection_mask(image_array, edge_mask):
     mask = np.zeros(image_array.shape[:2], dtype=np.uint8)
     cv2.fillPoly(mask, [largest_contour], 255)
     
-    # Расширяем маску внутрь для защиты товара
-    kernel = np.ones((20, 20), np.uint8)
+    # Более щадящее расширение - меньший kernel и меньше эрозии
+    kernel = np.ones((10, 10), np.uint8)  # Уменьшил с 20x20 до 10x10
     protection_mask = cv2.erode(mask, kernel, iterations=1)
+    
+    # Дополнительно: расширяем маску наружу для защиты краев
+    expand_kernel = np.ones((5, 5), np.uint8)
+    protection_mask = cv2.dilate(protection_mask, expand_kernel, iterations=1)
     
     return protection_mask > 0
 
