@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Depends, Header
+from fastapi import FastAPI, HTTPException, Depends, Header, Request
 from fastapi.responses import FileResponse
 from app.models.schemas import CreativePreviewRequest, SimpleCreativeResponse, CreativeGenerateRequest, CreativeResponse
 import os
@@ -9,12 +9,27 @@ import sys
 import json
 import time
 import requests
+import logging
+import psutil
+
+# Настройка логирования
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 app = FastAPI(
     title="Creative Generator API",
     description="API для генерации креативных изображений",
     version="1.0.0"
 )
+
+# Middleware для увеличения лимитов
+@app.middleware("http")
+async def add_process_time_header(request: Request, call_next):
+    start_time = time.time()
+    response = await call_next(request)
+    process_time = time.time() - start_time
+    logger.info(f"Request processed in {process_time:.2f}s")
+    return response
 
 # API Keys для авторизации
 VALID_API_KEYS = {
@@ -42,32 +57,62 @@ async def generate_creative(
     api_key: str = Depends(verify_api_key)
 ):
     """Генерация креатива на основе URL изображений"""
+    start_time = time.time()
+    
     try:
+        # Логирование начала обработки
+        request_size = len(str(request))
+        logger.info(f"Начало генерации креатива, размер запроса: {request_size} байт")
+        
+        # Валидация размера base64 данных
+        if len(request.logo_image_base64) > 10 * 1024 * 1024:  # 10MB лимит
+            raise HTTPException(
+                status_code=400,
+                detail="Logo image too large. Maximum size is 10MB"
+            )
         with tempfile.TemporaryDirectory() as temp_dir:
             # Скачиваем изображения
             product_path = os.path.join(temp_dir, "product.jpg")
             logo_path = os.path.join(temp_dir, "logo.png")
             
-            # Скачиваем товар
-            product_response = requests.get(request.product_image_url)
-            product_response.raise_for_status()
-            with open(product_path, 'wb') as f:
-                f.write(product_response.content)
+            # Скачиваем изображение товара по URL
+            logger.info(f"Скачиваем изображение товара: {request.product_image_url}")
+            try:
+                response = requests.get(request.product_image_url, timeout=30)
+                response.raise_for_status()
+                with open(product_path, 'wb') as f:
+                    f.write(response.content)
+                logger.info("Изображение товара успешно скачано")
+            except Exception as e:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Failed to download product image: {str(e)}"
+                )
             
-            # Скачиваем логотип
-            if request.logo_image_url:
-                logo_response = requests.get(request.logo_image_url)
-                logo_response.raise_for_status()
+            # Обрабатываем base64 логотип
+            import base64
+            try:
+                # Убираем префикс data:image/...;base64, если есть
+                if ',' in request.logo_image_base64:
+                    base64_data = request.logo_image_base64.split(',')[1]
+                else:
+                    base64_data = request.logo_image_base64
+                
+                logo_data = base64.b64decode(base64_data)
                 with open(logo_path, 'wb') as f:
-                    f.write(logo_response.content)
+                    f.write(logo_data)
+            except Exception as e:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Invalid base64 logo data: {str(e)}"
+                )
             
             # Копируем в images/ директорию
             images_dir = "images"
             os.makedirs(images_dir, exist_ok=True)
             
             shutil.copy2(product_path, os.path.join(images_dir, "image.jpeg"))
-            if request.logo_image_url:
-                shutil.copy2(logo_path, os.path.join(images_dir, "logo.png"))
+            shutil.copy2(logo_path, os.path.join(images_dir, "logo.png"))
             
             # Подготавливаем конфигурацию
             if request.config:
@@ -76,6 +121,8 @@ async def generate_creative(
                 config_dict = {}
             
             config_dict["output_path"] = "results/out.png"
+            config_dict["temp_product_path"] = os.path.abspath(product_path)
+            config_dict["temp_logo_path"] = os.path.abspath(logo_path)
             
             # Сохраняем конфигурацию
             config_file = os.path.join(temp_dir, "config.json")
@@ -88,9 +135,12 @@ async def generate_creative(
             ], capture_output=True, text=True, cwd=".")
             
             if result.returncode != 0:
+                logger.error(f"create_creative.py failed with return code {result.returncode}")
+                logger.error(f"STDOUT: {result.stdout}")
+                logger.error(f"STDERR: {result.stderr}")
                 raise HTTPException(
                     status_code=500,
-                    detail=f"Creative generation failed: {result.stderr}"
+                    detail=f"Creative generation failed: {result.stderr or result.stdout or 'Unknown error'}"
                 )
             
             # Проверяем что файл создался
@@ -100,20 +150,50 @@ async def generate_creative(
                     detail="Creative file was not generated"
                 )
             
+            # Получаем метаданные файла
+            from PIL import Image
+            
+            file_path = "results/out.png"
+            metadata = {}
+            try:
+                with Image.open(file_path) as img:
+                    metadata = {
+                        "size": str(img.size),
+                        "format": img.format,
+                        "mode": img.mode
+                    }
+            except Exception:
+                metadata = {"size": "unknown", "format": "PNG"}
+            
+            # Логирование успешного завершения
+            processing_time = time.time() - start_time
+            try:
+                memory_usage = psutil.Process().memory_info().rss / 1024 / 1024  # MB
+                logger.info(f"Креатив сгенерирован за {processing_time:.2f} сек, память: {memory_usage:.2f} MB")
+            except:
+                logger.info(f"Креатив сгенерирован за {processing_time:.2f} сек")
+            
             return CreativeResponse(
                 success=True,
                 message="Creative generated successfully",
-                output_file="results/out.png",
+                file_url="http://localhost:7000/download/out.png",
+                task_id=None,
+                metadata=metadata,
                 logs=result.stdout,
                 config_used=request.config
             )
             
     except requests.RequestException as e:
+        logger.error(f"Ошибка скачивания изображения: {str(e)}")
         raise HTTPException(
             status_code=400,
             detail=f"Failed to download image: {str(e)}"
         )
     except Exception as e:
+        import traceback
+        error_details = traceback.format_exc()
+        logger.error(f"Ошибка генерации креатива: {str(e)}")
+        logger.error(f"Детали ошибки: {error_details}")
         raise HTTPException(
             status_code=500,
             detail=f"Creative generation failed: {str(e)}"
@@ -195,9 +275,12 @@ async def preview_creative(
             ], capture_output=True, text=True, cwd=".")
             
             if result.returncode != 0:
+                logger.error(f"create_creative.py failed with return code {result.returncode}")
+                logger.error(f"STDOUT: {result.stdout}")
+                logger.error(f"STDERR: {result.stderr}")
                 raise HTTPException(
                     status_code=500,
-                    detail=f"Creative generation failed: {result.stderr}"
+                    detail=f"Creative generation failed: {result.stderr or result.stdout or 'Unknown error'}"
                 )
             
             # Проверяем что файл создался
@@ -233,15 +316,23 @@ async def preview_creative(
             pass
 
 @app.get("/download/{filename}")
-async def download_file(filename: str):
+async def download_file(filename: str, api_key: str = Header(..., alias="X-API-Key")):
     """Скачивание сгенерированного файла"""
+    # Проверка API ключа
+    if api_key not in VALID_API_KEYS:
+        raise HTTPException(status_code=401, detail="Invalid API key")
+    
+    # Валидация имени файла для безопасности
+    if ".." in filename or "/" in filename or "\\" in filename:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+    
     file_path = f"results/{filename}"
     if not os.path.exists(file_path):
         raise HTTPException(status_code=404, detail="File not found")
     
     return FileResponse(
         path=file_path,
-        filename=filename,
+        filename=f"creative_{filename}",
         media_type="image/png"
     )
 

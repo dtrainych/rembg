@@ -78,7 +78,7 @@ class CreativeConfig(BaseModel):
 
 class CreativeGenerateRequest(BaseModel):
     product_image_url: str = Field(..., description="Прямая ссылка на изображение товара")
-    logo_image_url: Optional[str] = Field(None, description="Прямая ссылка на логотип")
+    logo_image_base64: str = Field(..., description="Логотип в формате base64 (data:image/png;base64,...)")
     config: Optional[CreativeConfig] = Field(None, description="Конфигурация креатива (опционально)")
 
 class CreativePreviewRequest(BaseModel):
@@ -88,7 +88,9 @@ class CreativePreviewRequest(BaseModel):
 class CreativeResponse(BaseModel):
     success: bool = Field(..., description="Статус успешности операции")
     message: str = Field(..., description="Сообщение о результате")
-    output_file: str = Field(..., description="Путь к сгенерированному файлу")
+    file_url: str = Field(..., description="Прямая ссылка на файл для скачивания")
+    task_id: Optional[str] = Field(None, description="ID задачи (null для синхронных запросов)")
+    metadata: Optional[Dict[str, Any]] = Field(None, description="Метаданные файла")
     logs: Optional[str] = Field(None, description="Логи генерации")
     config_used: Optional[CreativeConfig] = Field(None, description="Использованная конфигурация")
 

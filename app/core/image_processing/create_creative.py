@@ -9,11 +9,93 @@ import numpy as np
 import os
 import sys
 import json
+import io
+import subprocess
 from typing import Dict, Any, Optional
+
+def remove_background_rembg(input_path, output_path=None):
+    """
+    Удаляет фон с изображения используя отдельный rembg скрипт
+    """
+    try:
+        # Запускаем rembg скрипт
+        script_path = os.path.join(os.path.dirname(__file__), "remove_bg_rembg.py")
+        
+        # Временно изменяем пути для скрипта
+        temp_input = input_path
+        temp_output = output_path or "temp_nobg.png"
+        
+        # Запускаем скрипт из корневой директории проекта
+        result = subprocess.run([
+            sys.executable, script_path, temp_input, temp_output
+        ], capture_output=False, text=True, cwd="/app")
+        
+        print(f"🔍 rembg скрипт завершился с кодом: {result.returncode}")
+        print(f"📁 Ищем файл: {temp_output}")
+        
+        if result.returncode != 0:
+            print(f"⚠️ rembg скрипт завершился с ошибкой: {result.stderr}")
+            return None
+        
+        # Загружаем результат - проверяем все возможные пути
+        search_paths = [
+            temp_output,
+            f"results/{os.path.basename(temp_output)}",
+            f"/app/results/{os.path.basename(temp_output)}",
+            f"/app/{temp_output}",
+            f"/app/results/{os.path.basename(temp_output)}"
+        ]
+        
+        for search_path in search_paths:
+            if os.path.exists(search_path):
+                result_image = Image.open(search_path)
+                print(f"✅ Фон удален с помощью rembg: {search_path}")
+                print(f"   - Размер: {result_image.size}")
+                print(f"   - Режим: {result_image.mode}")
+                return result_image
+        
+        print(f"❌ rembg скрипт не создал выходной файл")
+        print(f"   - Искали пути: {search_paths}")
+        print(f"   - Рабочая директория: {os.getcwd()}")
+        print(f"   - Файлы в results: {os.listdir('results') if os.path.exists('results') else 'папка не существует'}")
+        return None
+            
+    except Exception as e:
+        print(f"❌ Ошибка при запуске rembg скрипта: {str(e)}")
+        return None
 
 def remove_background_edge(input_path, output_path=None, edge_threshold=50, feather_margin=15, crop_transparent=True, background_color='transparent'):
     """
-    Удаляет фон с изображения, используя алгоритм Edge Mask
+    Удаляет фон с изображения, используя библиотеку rembg
+    """
+    try:
+        from rembg import remove, new_session
+        # Используем rembg для удаления фона
+        with open(input_path, 'rb') as input_file:
+            input_data = input_file.read()
+        
+        # Удаляем фон
+        output_data = remove(input_data)
+        
+        # Сохраняем результат
+        result_image = Image.open(io.BytesIO(output_data))
+        
+        if output_path:
+            result_image.save(output_path)
+            print(f"✅ Фон удален: {output_path}")
+            print(f"   - Размер: {result_image.size}")
+            print(f"   - Режим: {result_image.mode}")
+        
+        return result_image
+        
+    except ImportError:
+        print("⚠️ rembg не установлен, используем старый алгоритм...")
+        # Fallback к старому алгоритму
+        return remove_background_edge_old(input_path, output_path, edge_threshold, feather_margin, crop_transparent, background_color)
+
+def remove_background_edge_old(input_path, output_path=None, edge_threshold=50, feather_margin=15, crop_transparent=True, background_color='transparent'):
+    """
+    Старый алгоритм удаления фона (Edge Mask)
     """
     from scipy.ndimage import binary_fill_holes, binary_dilation, binary_erosion
     from skimage.filters import sobel
@@ -82,8 +164,6 @@ def remove_background_edge(input_path, output_path=None, edge_threshold=50, feat
         result_image = Image.fromarray(rgb, 'RGB')
     else:
         # Прозрачный фон (по умолчанию)
-        # Сначала делаем все белым
-        rgba[:, :, :3] = 255
         # Копируем RGB каналы из исходного изображения только для непрозрачных областей
         opaque_mask = mask >= 0.95
         rgba[opaque_mask, :3] = img_array[opaque_mask]
@@ -661,22 +741,15 @@ def create_creative(config_file: Optional[str] = None, product_path: Optional[st
     
     print("🔄 Вырезаем товар с фона...")
     
-    # Проверяем, есть ли уже файл без фона
-    nobg_path = "results/product_nobg.png"
-    if os.path.exists(nobg_path):
-        print("✅ Используем существующий файл без фона")
-        product_nobg = Image.open(nobg_path)
-    else:
-        print("🔄 Создаем новый файл без фона...")
-        # Улучшенные параметры для вырезки фона
-        product_nobg = remove_background_edge(
-            optimized_path, 
-            nobg_path, 
-            edge_threshold=40,  # Более чувствительное обнаружение краев
-            feather_margin=20,  # Больше размытие для мягких краев
-            crop_transparent=True, 
-            background_color='transparent'
-        )
+    # Удаляем фон с помощью старого алгоритма (до rembg)
+    product_nobg = remove_background_edge_old(
+        optimized_path, 
+        "results/product_nobg.png", 
+        edge_threshold=50,  # Стандартные параметры
+        feather_margin=15,   # Стандартные параметры
+        crop_transparent=True, 
+        background_color='transparent'
+    )
     
     # 4. Умное размещение товара с автоматическим масштабированием
     print("🔄 Умное масштабирование товара...")
@@ -684,13 +757,12 @@ def create_creative(config_file: Optional[str] = None, product_path: Optional[st
     # Вычисляем доступную высоту (между полосами)
     available_height = canvas_height - (stripe_height * 2) - 20  # Высота минус полосы минус отступы
     
-    # Используем новую функцию умного масштабирования
+    # Умное масштабирование товара
     product_resized = smart_resize_product(
         product_nobg, 
-        canvas_width, 
-        available_height, 
-        target_percent=100,  # 100% от доступного пространства (на всю высоту)
-        min_size=(200, 200)  # Большой минимальный размер
+        config["canvas_size"]["width"], 
+        config["canvas_size"]["height"],
+        target_percent=80  # Увеличиваем до 80% вместо 60%
     )
     
     # Вычисляем оптимальную позицию
