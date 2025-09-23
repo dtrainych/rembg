@@ -12,6 +12,8 @@ services:
       - ../results:/app/results
       # Монтируем код для hot reload (если нужно)
       - ../app:/app/app
+      # Монтируем локальную AI модель
+      - ../ai_models:/app/ai_models
     environment:
       - PYTHONPATH=/app
       - API_KEY=test-key-123

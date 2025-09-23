@@ -16,6 +16,34 @@ import psutil
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+# Предварительная загрузка AI модели для ускорения работы
+def preload_ai_model():
+    """Загружает AI модель из локального файла"""
+    try:
+        import os
+        from rembg import new_session
+        
+        # Проверяем, есть ли локальная модель
+        local_model_path = "/app/ai_models/u2net.onnx"
+        if os.path.exists(local_model_path):
+            print("✅ Используем локальную AI модель")
+            # Устанавливаем переменную окружения для использования локальной модели
+            os.environ['U2NET_HOME'] = '/app/ai_models'
+            session = new_session('u2net')
+            print("✅ AI модель готова к работе (локальная)")
+            return session
+        else:
+            print("⚠️ Локальная модель не найдена, используем стандартную загрузку")
+            session = new_session('u2net')
+            print("✅ AI модель готова к работе (стандартная)")
+            return session
+    except Exception as e:
+        print(f"⚠️ Ошибка загрузки AI модели: {e}")
+        return None
+
+# Глобальная переменная для хранения сессии
+ai_session = None
+
 app = FastAPI(
     title="Creative Generator API",
     description="API для генерации креативных изображений",
@@ -42,6 +70,13 @@ def verify_api_key(x_api_key: str = Header(...)):
     if x_api_key not in VALID_API_KEYS:
         raise HTTPException(status_code=401, detail="Invalid API key")
     return x_api_key
+
+# Инициализация AI модели при старте приложения
+@app.on_event("startup")
+async def startup_event():
+    """Инициализация при запуске приложения"""
+    global ai_session
+    ai_session = preload_ai_model()
 
 @app.get("/")
 async def root():
@@ -78,7 +113,8 @@ async def generate_creative(
             # Скачиваем изображение товара по URL
             logger.info(f"Скачиваем изображение товара: {request.product_image_url}")
             try:
-                response = requests.get(request.product_image_url, timeout=30)
+                # Отключаем проверку SSL для проблемных сертификатов
+                response = requests.get(request.product_image_url, timeout=30, verify=False)
                 response.raise_for_status()
                 with open(product_path, 'wb') as f:
                     f.write(response.content)
@@ -121,6 +157,7 @@ async def generate_creative(
                 config_dict = {}
             
             config_dict["output_path"] = "results/out.png"
+            config_dict["product_nobg_path"] = "results/product_nobg.png"
             config_dict["temp_product_path"] = os.path.abspath(product_path)
             config_dict["temp_logo_path"] = os.path.abspath(logo_path)
             
@@ -261,6 +298,7 @@ async def preview_creative(
                 config_dict = {}
             
             config_dict["output_path"] = "results/preview.png"
+            config_dict["product_nobg_path"] = "results/preview_nobg.png"
             config_dict["temp_product_path"] = temp_image_path
             config_dict["temp_logo_path"] = temp_logo_path
             

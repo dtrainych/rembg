@@ -76,6 +76,8 @@ COPY ../images/ ./images/
 # Создаем директории для результатов
 RUN mkdir -p results && chown -R app:app /app
 
+# AI модель будет подключена как volume
+
 # Переключаемся на пользователя app
 USER app
 

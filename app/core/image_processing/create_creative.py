@@ -321,6 +321,39 @@ def optimize_image_for_processing(image_path, max_size=(2000, 2000)):
         print(f"❌ Ошибка оптимизации {image_path}: {e}")
         return image_path
 
+def crop_transparent_edges(image):
+    """
+    Обрезает прозрачные края вокруг изображения
+    """
+    if image.mode != 'RGBA':
+        return image
+    
+    # Конвертируем в numpy для обработки
+    img_array = np.array(image)
+    
+    # Находим непрозрачные пиксели (альфа > 0)
+    alpha_channel = img_array[:, :, 3]
+    non_transparent = alpha_channel > 0
+    
+    # Находим границы непрозрачной области
+    rows = np.any(non_transparent, axis=1)
+    cols = np.any(non_transparent, axis=0)
+    
+    if not np.any(rows) or not np.any(cols):
+        # Если нет непрозрачных пикселей, возвращаем исходное изображение
+        return image
+    
+    # Находим индексы границ
+    top = np.argmax(rows)
+    bottom = len(rows) - np.argmax(rows[::-1])
+    left = np.argmax(cols)
+    right = len(cols) - np.argmax(cols[::-1])
+    
+    # Обрезаем изображение
+    cropped = image.crop((left, top, right, bottom))
+    
+    return cropped
+
 def smart_resize_product(product_image, canvas_width, canvas_height, target_percent=60, min_size=(100, 100)):
     """
     Умное масштабирование товара с сохранением пропорций
@@ -331,11 +364,16 @@ def smart_resize_product(product_image, canvas_width, canvas_height, target_perc
     print(f"📦 Оригинальные размеры товара: {original_width}x{original_height}")
     print(f"📐 Соотношение сторон: {aspect_ratio:.2f}")
     
-    # Вычисляем максимальные размеры на основе процента от канваса
-    max_width = int(canvas_width * target_percent / 100)
+    # Центральная линия - правая граница для товара
+    center_line = canvas_width // 2
+    available_width = canvas_width - center_line - 20  # Доступная ширина справа от центра с отступом
+    
+    # Вычисляем максимальные размеры на основе доступной ширины
+    max_width = min(int(canvas_width * target_percent / 100), available_width)
     max_height = int(canvas_height * target_percent / 100)
     
     print(f"🎯 Целевые размеры: {max_width}x{max_height}")
+    print(f"📏 Доступная ширина справа от центра: {available_width}px")
     
     # Вычисляем размеры с сохранением пропорций
     if max_width / aspect_ratio <= max_height:
@@ -358,6 +396,7 @@ def smart_resize_product(product_image, canvas_width, canvas_height, target_perc
             target_width = int(min_size[1] * aspect_ratio)
     
     print(f"✅ Финальные размеры: {target_width}x{target_height}")
+    print(f"🔍 Проверка: товар помещается в правую половину? {target_width <= available_width}")
     
     # Масштабируем изображение
     resized_image = product_image.resize((target_width, target_height), Image.Resampling.LANCZOS)
@@ -384,6 +423,65 @@ def calculate_optimal_position(product_size, canvas_size, alignment="center", ma
     else:
         x = margin_x
         y = margin_y
+    
+    return (x, y)
+
+def calculate_smart_position(product_size, canvas_size, stripe_height):
+    """
+    Умное позиционирование товара в зависимости от его пропорций:
+    - Вертикальный товар: центрируется по высоте от нижнего края полос
+    - Горизонтальный товар: центрируется от правого края до центральной линии
+    """
+    product_width, product_height = product_size
+    canvas_width, canvas_height = canvas_size
+    
+    # Вычисляем соотношение сторон товара
+    aspect_ratio = product_width / product_height
+    
+    # Центральная линия креатива (левая граница для текстов)
+    center_line = canvas_width // 2
+    
+    # Доступная высота между полосами
+    available_height = canvas_height - (stripe_height * 2) - 20
+    
+    print(f"📐 Анализ пропорций товара:")
+    print(f"   - Размер: {product_width}x{product_height}")
+    print(f"   - Соотношение сторон: {aspect_ratio:.2f}")
+    print(f"   - Центральная линия: {center_line}px")
+    print(f"   - Доступная высота: {available_height}px")
+    
+    if aspect_ratio < 1.0:  # Вертикальный товар (высота > ширины)
+        print("📏 Вертикальный товар: центрируем в правой половине")
+        
+        # X: центрируем в правой половине (между центральной линией и правым краем)
+        available_width = canvas_width - center_line - 20  # Доступная ширина справа от центра
+        if product_width <= available_width:
+            # Товар помещается, центрируем в правой половине
+            x = center_line + (available_width - product_width) // 2
+        else:
+            # Товар слишком широкий, размещаем от правого края
+            x = canvas_width - product_width - 20
+        
+        # Y: центрируем по доступной высоте от нижнего края верхней полосы
+        y = stripe_height + 10 + (available_height - product_height) // 2
+        
+    else:  # Горизонтальный товар (ширина >= высоты)
+        print("📐 Горизонтальный товар: центрируем от правого края до центральной линии")
+        
+        # X: центрируем между центральной линией и правым краем
+        available_width = canvas_width - center_line - 20  # Доступная ширина справа от центра
+        if product_width <= available_width:
+            # Товар помещается, центрируем в доступной области
+            x = center_line + (available_width - product_width) // 2
+        else:
+            # Товар слишком широкий, размещаем от правого края
+            x = canvas_width - product_width - 20
+        
+        # Y: центрируем по доступной высоте
+        y = stripe_height + 10 + (available_height - product_height) // 2
+    
+    print(f"🎯 Финальная позиция: ({x}, {y})")
+    print(f"   - Отступ от центральной линии: {x + product_width - center_line}px")
     
     return (x, y)
 
@@ -742,10 +840,32 @@ def create_creative(config_file: Optional[str] = None, product_path: Optional[st
     print("🔄 Вырезаем товар с фона...")
     
     # Удаляем фон с помощью гибридного алгоритма с защитой краев
+    product_nobg_path = config.get("product_nobg_path", "results/product_nobg.png")
     product_nobg = remove_background_hybrid(
         optimized_path, 
-        "results/product_nobg.png"
+        product_nobg_path
     )
+    
+    # Fallback: если гибридный алгоритм не сработал, используем исходное изображение
+    if product_nobg is None:
+        print("⚠️ Гибридный алгоритм не сработал, используем исходное изображение")
+        product_nobg = Image.open(optimized_path)
+        if product_nobg.mode != 'RGBA':
+            product_nobg = product_nobg.convert('RGBA')
+    
+    # Обрезаем пустое пространство вокруг товара
+    print("✂️ Обрезаем пустое пространство вокруг товара...")
+    product_nobg = crop_transparent_edges(product_nobg)
+    print(f"   - Размер после обрезки: {product_nobg.size}")
+    
+    # Конвертируем прозрачный фон в белый для избежания черной обводки
+    if product_nobg.mode == 'RGBA':
+        print("🔄 Конвертируем прозрачный фон в белый...")
+        # Создаем белый фон
+        white_bg = Image.new('RGB', product_nobg.size, (255, 255, 255))
+        # Накладываем изображение с альфа-каналом на белый фон
+        product_nobg = Image.alpha_composite(white_bg.convert('RGBA'), product_nobg).convert('RGB')
+        print(f"   - Новый режим: {product_nobg.mode}")
     
     # 4. Умное размещение товара с автоматическим масштабированием
     print("🔄 Умное масштабирование товара...")
@@ -761,16 +881,12 @@ def create_creative(config_file: Optional[str] = None, product_path: Optional[st
         target_percent=80  # Увеличиваем до 80% вместо 60%
     )
     
-    # Вычисляем оптимальную позицию
-    x_pos, y_pos = calculate_optimal_position(
+    # Умное позиционирование в зависимости от пропорций товара
+    x_pos, y_pos = calculate_smart_position(
         product_resized.size, 
-        (canvas_width, available_height), 
-        alignment="right", 
-        margins=(10, 0)
+        (canvas_width, canvas_height), 
+        stripe_height
     )
-    
-    # Корректируем Y позицию с учетом полос
-    y_pos += stripe_height
     
     # Оптимизируем изображение для вставки
     print("🔄 Оптимизация прозрачности...")

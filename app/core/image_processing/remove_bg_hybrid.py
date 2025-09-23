@@ -94,14 +94,37 @@ def remove_background_hybrid(input_path, output_path=None):
         # 2. Создаем защитную маску
         protection_mask = create_protection_mask(image_array, edge_mask)
         
-        # 3. Применяем rembg
+        # 3. Применяем rembg с таймаутом
         print("🤖 Применяем AI для удаления фона...")
         
-        with open(input_path, 'rb') as input_file:
-            input_data = input_file.read()
-        
-        session = new_session('u2net')
-        output_data = remove(input_data, session=session)
+        try:
+            with open(input_path, 'rb') as input_file:
+                input_data = input_file.read()
+            
+            # Пытаемся загрузить модель с таймаутом
+            import signal
+            
+            def timeout_handler(signum, frame):
+                raise TimeoutError("AI model loading timeout")
+            
+            signal.signal(signal.SIGALRM, timeout_handler)
+            signal.alarm(30)  # 30 секунд таймаут
+            
+            try:
+                session = new_session('u2net')
+                output_data = remove(input_data, session=session)
+                signal.alarm(0)  # Отменяем таймаут
+            except TimeoutError:
+                print("⚠️ Таймаут загрузки AI модели, используем fallback")
+                # Fallback: возвращаем исходное изображение
+                return Image.open(input_path).convert('RGBA')
+            finally:
+                signal.alarm(0)  # Отменяем таймаут
+                
+        except Exception as e:
+            print(f"⚠️ Ошибка AI модели: {e}, используем fallback")
+            # Fallback: возвращаем исходное изображение
+            return Image.open(input_path).convert('RGBA')
         
         # Создаем результат
         result_image = Image.open(io.BytesIO(output_data))
