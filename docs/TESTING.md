@@ -207,6 +207,168 @@ def test_new_function(self, temp_dir):
     assert result == "expected"
 ```
 
+## Тестовые запросы для отладки
+
+### Генерация креатива
+
+#### Короткое название товара
+```bash
+curl -X POST "http://localhost:7000/generate-creative" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: test-key-123" \
+  -d '{
+    "product_image_url": "https://cdn.crockid.ru/crockid/catalog/thumbs_medium/0_d5282beb-6c0b-11e9-ad6d-00155d006c00.jpg",
+    "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    "title": "Короткое название",
+    "config": {
+      "price": {
+        "amount": 5999,
+        "currency": "RUB",
+        "text": "5999 ₽",
+        "capsule": true
+      }
+    }
+  }'
+```
+
+#### Длинное название товара
+```bash
+curl -X POST "http://localhost:7000/generate-creative" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: test-key-123" \
+  -d '{
+    "product_image_url": "https://cdn.crockid.ru/crockid/catalog/thumbs_medium/0_d5282beb-6c0b-11e9-ad6d-00155d006c00.jpg",
+    "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    "title": "Очень длинное название товара которое должно быть автоматически масштабировано и не перекрывать цену",
+    "config": {
+      "price": {
+        "amount": 5999,
+        "currency": "RUB",
+        "text": "5999 ₽",
+        "capsule": true
+      }
+    }
+  }'
+```
+
+#### Очень длинное название товара
+```bash
+curl -X POST "http://localhost:7000/generate-creative" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: test-key-123" \
+  -d '{
+    "product_image_url": "https://cdn.crockid.ru/crockid/catalog/thumbs_medium/0_d5282beb-6c0b-11e9-ad6d-00155d006c00.jpg",
+    "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    "title": "Супер длинное название товара которое содержит очень много слов и должно быть автоматически масштабировано по размеру шрифта чтобы поместиться в левую половину креатива без выхода за границы и без пересечения с ценой внизу и при этом оставаться читаемым и красивым и привлекательным для покупателей",
+    "config": {
+      "price": {
+        "amount": 5999,
+        "currency": "RUB",
+        "text": "5999 ₽",
+        "capsule": true
+      }
+    }
+  }'
+```
+
+### Генерация превью
+
+#### Превью с коротким названием
+```bash
+curl -X POST "http://localhost:7000/preview-creative" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: test-key-123" \
+  -d '{
+    "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    "title": "Короткое название",
+    "config": {
+      "price": {
+        "amount": 5999,
+        "currency": "RUB",
+        "text": "5999 ₽",
+        "capsule": true
+      }
+    }
+  }'
+```
+
+#### Превью с длинным названием
+```bash
+curl -X POST "http://localhost:7000/preview-creative" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: test-key-123" \
+  -d '{
+    "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    "title": "Очень длинное название товара которое должно быть автоматически масштабировано и не перекрывать цену",
+    "config": {
+      "price": {
+        "amount": 5999,
+        "currency": "RUB",
+        "text": "5999 ₽",
+        "capsule": true
+      }
+    }
+  }'
+```
+
+### Скачивание результатов
+
+#### Скачивание креатива
+```bash
+curl -X GET "http://localhost:7000/download/out.png" \
+  -H "X-API-Key: test-key-123" \
+  -o results/creative.png
+```
+
+#### Скачивание превью
+```bash
+curl -X GET "http://localhost:7000/download/preview.png" \
+  -H "X-API-Key: test-key-123" \
+  -o results/preview.png
+```
+
+### Проверка логов
+
+#### Анализ масштабирования текста
+```bash
+curl -X POST "http://localhost:7000/generate-creative" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: test-key-123" \
+  -d '{
+    "product_image_url": "https://cdn.crockid.ru/crockid/catalog/thumbs_medium/0_d5282beb-6c0b-11e9-ad6d-00155d006c00.jpg",
+    "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    "title": "Очень длинное название товара которое должно быть автоматически масштабировано",
+    "config": {
+      "price": {
+        "amount": 5999,
+        "currency": "RUB",
+        "text": "5999 ₽",
+        "capsule": true
+      }
+    }
+  }' | jq '.logs' | grep -E "(Анализ текста|Оптимальный размер|строк|Цена добавлена|Позиция цены)"
+```
+
+#### Анализ позиции цены
+```bash
+curl -X POST "http://localhost:7000/generate-creative" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: test-key-123" \
+  -d '{
+    "product_image_url": "https://cdn.crockid.ru/crockid/catalog/thumbs_medium/0_d5282beb-6c0b-11e9-ad6d-00155d006c00.jpg",
+    "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    "title": "Короткое название",
+    "config": {
+      "price": {
+        "amount": 5999,
+        "currency": "RUB",
+        "text": "5999 ₽",
+        "capsule": true
+      }
+    }
+  }' | jq '.logs' | grep -E "(Позиция цены|Цена добавлена|X:|Y:|Позиция названия|Количество строк|Высота строки)"
+```
+
 ## Заключение
 
 Система тестирования обеспечивает:
