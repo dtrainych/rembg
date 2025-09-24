@@ -650,38 +650,43 @@ def get_contrast_color(text_color, background_color, min_ratio=4.5):
         # Если ни черный, ни белый не подходят, возвращаем исходный
         return text_color
 
-def get_adaptive_font_size(draw, text, max_width, max_height, initial_size, bold=False, min_size=16):
+def get_adaptive_font_size(draw, text, max_width, max_height, initial_size, bold=False, min_size=12):
     """
-    Адаптивно подбирает размер шрифта для текста
+    Адаптивно подбирает размер шрифта для текста с умным анализом
     """
     font_size = initial_size
     
-    # Не уменьшаем размер шрифта слишком сильно
-    min_size = max(min_size, initial_size * 0.6)  # Не меньше 60% от исходного размера
+    # Уменьшаем минимальный размер для длинных текстов
+    min_size = max(min_size, 12)  # Минимум 12px для читаемости
     
+    print(f"🔍 Анализ текста: '{text[:30]}{'...' if len(text) > 30 else ''}'")
+    print(f"   - Исходный размер: {initial_size}px")
+    print(f"   - Максимальная ширина: {max_width}px")
+    print(f"   - Максимальная высота: {max_height}px")
+    
+    # Сначала пробуем с переносом строк
     while font_size >= min_size:
         font = get_font(font_size, bold)
         
-        # Проверяем, помещается ли текст по ширине
-        bbox = draw.textbbox((0, 0), text, font=font)
-        text_width = bbox[2] - bbox[0]
+        # Всегда используем перенос строк для длинных текстов
+        lines = smart_text_wrap(draw, text, font, max_width)
+        line_height = font_size + 2
+        total_height = len(lines) * line_height
         
-        if text_width <= max_width:
-            # Проверяем высоту (для многострочного текста)
-            if max_height:
-                lines = smart_text_wrap(draw, text, font, max_width)
-                line_height = font_size + 2
-                total_height = len(lines) * line_height
-                
-                if total_height <= max_height:
-                    return font_size, lines
-            else:
-                return font_size, [text]
+        # Проверяем, помещается ли по высоте
+        if total_height <= max_height:
+            print(f"✅ Оптимальный размер найден: {font_size}px, строк: {len(lines)}")
+            return font_size, lines
+        else:
+            print(f"   - Размер {font_size}px: высота {total_height}px (слишком высоко)")
         
-        font_size -= 2  # Уменьшаем размер на 2px
+        font_size -= 1  # Уменьшаем размер на 1px для более точной настройки
     
-    # Если не помещается даже с минимальным размером, используем исходный размер
-    return initial_size, [text]
+    # Если даже с минимальным размером не помещается, принудительно используем перенос
+    print(f"⚠️ Принудительный перенос с минимальным размером: {min_size}px")
+    font = get_font(min_size, bold)
+    lines = smart_text_wrap(draw, text, font, max_width)
+    return min_size, lines
 
 def add_text_to_creative(draw, text, position, font_size, color=(0, 0, 0), align="left", max_width=None, bold=False, background_color=(255, 255, 255)):
     """Добавляет текст на изображение с улучшенной обработкой"""
@@ -935,9 +940,23 @@ def create_creative(config_file: Optional[str] = None, product_path: Optional[st
     name_y = stripe_height + 10
     
     # 7.1. Название товара
-    if "product_name" in config and config["product_name"] is not None:
-        name_config = config["product_name"]
-        product_name = name_config["text"]
+    if "title" in config and config["title"] is not None:
+        # Если title - это строка, создаем конфигурацию по умолчанию
+        if isinstance(config["title"], str):
+            product_name = config["title"]
+            # Конфигурация по умолчанию для названия
+            name_config = {
+                "font_size": 48,
+                "color": "#000000",
+                "alignment": "center",
+                "bold": False,
+                "margin_top": 10
+            }
+        else:
+            # Если title - это объект конфигурации
+            name_config = config["title"]
+            product_name = name_config.get("text", "")
+        
         name_y = stripe_height + name_config["margin_top"]
         name_x = canvas_width // 4  # Центр левой четверти
         max_width = canvas_width // 2 - 40  # Максимальная ширина для левой половины
@@ -945,9 +964,43 @@ def create_creative(config_file: Optional[str] = None, product_path: Optional[st
         # Цвет текста
         text_color = tuple(int(name_config["color"][i:i+2], 16) for i in (1, 3, 5))
         
-        # Добавляем название с переносом строк
-        lines_count = add_text_to_creative(draw, product_name, (name_x, name_y), name_config["font_size"], text_color, name_config["alignment"], max_width, bold=name_config["bold"], background_color=background_color)
-        print("✅ Название товара добавлено")
+        # Умное масштабирование названия товара
+        print("🔄 Анализируем размер названия товара...")
+        
+        # Вычисляем доступную высоту для названия + цены
+        # Общая область: от полосы + 50px до низа холста
+        # Разделяем: 70% для названия, 30% для цены
+        total_available_height = canvas_height - stripe_height - 50  # От полосы + 50px до низа
+        name_available_height = int(total_available_height * 0.7)  # 70% для названия
+        price_available_height = int(total_available_height * 0.3)  # 30% для цены
+        
+        print(f"📏 Расчет области для текста и цены:")
+        print(f"   - Общая доступная высота: {total_available_height}px")
+        print(f"   - Для названия: {name_available_height}px (70%)")
+        print(f"   - Для цены: {price_available_height}px (30%)")
+        
+        available_height = name_available_height
+        
+        # Получаем адаптивный размер шрифта
+        adaptive_font_size, lines = get_adaptive_font_size(
+            draw, 
+            product_name, 
+            max_width, 
+            available_height, 
+            name_config["font_size"], 
+            bold=name_config["bold"],
+            min_size=16
+        )
+        
+        print(f"   - Исходный размер шрифта: {name_config['font_size']}")
+        print(f"   - Адаптивный размер: {adaptive_font_size}")
+        print(f"   - Количество строк: {len(lines)}")
+        print(f"   - Доступная ширина: {max_width}px")
+        print(f"   - Доступная высота: {available_height}px")
+        
+        # Добавляем название с адаптивным размером шрифта
+        lines_count = add_text_to_creative(draw, product_name, (name_x, name_y), adaptive_font_size, text_color, name_config["alignment"], max_width, bold=name_config["bold"], background_color=background_color)
+        print("✅ Название товара добавлено с адаптивным размером")
     
     # 7.2. Цена
     if "price" in config and config["price"] is not None:
@@ -964,7 +1017,21 @@ def create_creative(config_file: Optional[str] = None, product_path: Optional[st
         
         # Позиция цены
         price_x = canvas_width // 4  # Центр левой четверти
-        price_y = name_y + lines_count * 50 + price_config["margin_top"]  # Под названием
+        
+        # Рассчитываем позицию цены правильно
+        # Цена должна быть сразу после названия
+        # name_y - это позиция названия, lines_count - количество строк названия
+        # Высота одной строки названия = adaptive_font_size + 2
+        line_height = adaptive_font_size + 2
+        price_y = name_y + (lines_count * line_height) + 20  # 20px отступ после названия
+        
+        print(f"📍 Позиция цены:")
+        print(f"   - X: {price_x}px (центр левой четверти)")
+        print(f"   - Y: {price_y}px (после названия + 20px отступ)")
+        print(f"   - Позиция названия: {name_y}px")
+        print(f"   - Количество строк названия: {lines_count}")
+        print(f"   - Высота строки: {line_height}px")
+        print(f"   - Доступная область для цены: {price_available_height}px")
         
         # Цвет текста
         text_color = tuple(int(price_config["color"][i:i+2], 16) for i in (1, 3, 5))

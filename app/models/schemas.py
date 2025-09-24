@@ -80,6 +80,7 @@ class CreativeGenerateRequest(BaseModel):
     product_image_url: str = Field(..., description="Прямая ссылка на изображение товара")
     logo_image_base64: str = Field(..., description="Логотип в формате base64 (data:image/png;base64,...)")
     config: Optional[CreativeConfig] = Field(None, description="Конфигурация креатива (опционально)")
+    title: Optional[str] = Field(None, description="Название товара")
 
 class CreativePreviewRequest(BaseModel):
     logo_image_base64: str = Field(..., description="Логотип в формате base64 (data:image/png;base64,...)")

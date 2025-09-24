@@ -156,6 +156,10 @@ async def generate_creative(
             else:
                 config_dict = {}
             
+            # Добавляем title из запроса, если он есть
+            if request.title:
+                config_dict["title"] = request.title
+            
             config_dict["output_path"] = "results/out.png"
             config_dict["product_nobg_path"] = "results/product_nobg.png"
             config_dict["temp_product_path"] = os.path.abspath(product_path)
