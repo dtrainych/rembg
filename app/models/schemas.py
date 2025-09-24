@@ -90,6 +90,7 @@ class CreativeResponse(BaseModel):
     success: bool = Field(..., description="Статус успешности операции")
     message: str = Field(..., description="Сообщение о результате")
     file_url: str = Field(..., description="Прямая ссылка на файл для скачивания")
+    product_nobg_url: Optional[str] = Field(None, description="Прямая ссылка на файл вырезки товара")
     task_id: Optional[str] = Field(None, description="ID задачи (null для синхронных запросов)")
     metadata: Optional[Dict[str, Any]] = Field(None, description="Метаданные файла")
     logs: Optional[str] = Field(None, description="Логи генерации")

@@ -939,6 +939,12 @@ def create_creative(config_file: Optional[str] = None, product_path: Optional[st
     lines_count = 1
     name_y = stripe_height + 10
     
+    # Инициализируем переменные для цены
+    adaptive_font_size = 48  # размер по умолчанию
+    lines_count = 1  # количество строк по умолчанию
+    name_y = stripe_height + 10  # позиция названия по умолчанию
+    price_available_height = 100  # доступная высота для цены по умолчанию
+    
     # 7.1. Название товара
     if "title" in config and config["title"] is not None:
         # Если title - это строка, создаем конфигурацию по умолчанию

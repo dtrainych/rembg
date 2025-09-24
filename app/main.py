@@ -160,8 +160,12 @@ async def generate_creative(
             if request.title:
                 config_dict["title"] = request.title
             
-            config_dict["output_path"] = "results/out.png"
-            config_dict["product_nobg_path"] = "results/product_nobg.png"
+            # Создаем уникальные имена файлов с timestamp
+            timestamp = int(time.time() * 1000)  # миллисекунды для уникальности
+            unique_id = f"{timestamp}_{hash(str(request)) % 10000:04d}"
+            
+            config_dict["output_path"] = f"results/creative_{unique_id}.png"
+            config_dict["product_nobg_path"] = f"results/product_nobg_{unique_id}.png"
             config_dict["temp_product_path"] = os.path.abspath(product_path)
             config_dict["temp_logo_path"] = os.path.abspath(logo_path)
             
@@ -185,7 +189,8 @@ async def generate_creative(
                 )
             
             # Проверяем что файл создался
-            if not os.path.exists("results/out.png"):
+            creative_file_path = config_dict["output_path"]
+            if not os.path.exists(creative_file_path):
                 raise HTTPException(
                     status_code=500,
                     detail="Creative file was not generated"
@@ -194,7 +199,7 @@ async def generate_creative(
             # Получаем метаданные файла
             from PIL import Image
             
-            file_path = "results/out.png"
+            file_path = creative_file_path
             metadata = {}
             try:
                 with Image.open(file_path) as img:
@@ -214,14 +219,19 @@ async def generate_creative(
             except:
                 logger.info(f"Креатив сгенерирован за {processing_time:.2f} сек")
             
+            # Создаем URL для скачивания с уникальным именем файла
+            creative_filename = os.path.basename(creative_file_path)
+            product_nobg_filename = os.path.basename(config_dict["product_nobg_path"])
+            
             return CreativeResponse(
                 success=True,
                 message="Creative generated successfully",
-                file_url="http://localhost:7000/download/out.png",
+                file_url=f"http://localhost:7000/download/{creative_filename}",
                 task_id=None,
                 metadata=metadata,
                 logs=result.stdout,
-                config_used=request.config
+                config_used=request.config,
+                product_nobg_url=f"http://localhost:7000/download/{product_nobg_filename}"
             )
             
     except requests.RequestException as e:
@@ -301,8 +311,12 @@ async def preview_creative(
             else:
                 config_dict = {}
             
-            config_dict["output_path"] = "results/preview.png"
-            config_dict["product_nobg_path"] = "results/preview_nobg.png"
+            # Создаем уникальные имена файлов для превью
+            preview_timestamp = int(time.time() * 1000)
+            preview_unique_id = f"{preview_timestamp}_{hash(str(request)) % 10000:04d}"
+            
+            config_dict["output_path"] = f"results/preview_{preview_unique_id}.png"
+            config_dict["product_nobg_path"] = f"results/preview_nobg_{preview_unique_id}.png"
             config_dict["temp_product_path"] = temp_image_path
             config_dict["temp_logo_path"] = temp_logo_path
             
@@ -326,15 +340,17 @@ async def preview_creative(
                 )
             
             # Проверяем что файл создался
-            if not os.path.exists("results/preview.png"):
+            preview_file_path = config_dict["output_path"]
+            if not os.path.exists(preview_file_path):
                 raise HTTPException(
                     status_code=500,
                     detail="Creative file was not generated"
                 )
             
+            preview_filename = os.path.basename(preview_file_path)
             return SimpleCreativeResponse(
                 success=True,
-                file_url="http://localhost:7000/download/preview.png"
+                file_url=f"http://localhost:7000/download/{preview_filename}"
             )
             
     except requests.RequestException as e:
