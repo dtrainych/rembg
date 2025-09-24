@@ -143,12 +143,7 @@ async def generate_creative(
                     detail=f"Invalid base64 logo data: {str(e)}"
                 )
             
-            # Копируем в images/ директорию
-            images_dir = "images"
-            os.makedirs(images_dir, exist_ok=True)
-            
-            shutil.copy2(product_path, os.path.join(images_dir, "image.jpeg"))
-            shutil.copy2(logo_path, os.path.join(images_dir, "logo.png"))
+            # Не копируем в images/ - используем файлы напрямую
             
             # Подготавливаем конфигурацию
             if request.config:
@@ -295,15 +290,9 @@ async def preview_creative(
                     detail=f"Invalid base64 logo data: {str(e)}"
                 )
             
-            # Создаем временные файлы
-            images_dir = "images"
-            os.makedirs(images_dir, exist_ok=True)
-            
-            temp_image_path = os.path.join(images_dir, f"temp_image_{int(time.time())}.jpeg")
-            temp_logo_path = os.path.join(images_dir, f"temp_logo_{int(time.time())}.png")
-            
-            shutil.copy2(temp_product_path, temp_image_path)
-            shutil.copy2(logo_path, temp_logo_path)
+            # Используем файлы напрямую из временной директории
+            temp_image_path = temp_product_path
+            temp_logo_path = logo_path
             
             # Подготавливаем конфигурацию
             if request.config:
@@ -311,12 +300,23 @@ async def preview_creative(
             else:
                 config_dict = {}
             
-            # Создаем уникальные имена файлов для превью
-            preview_timestamp = int(time.time() * 1000)
-            preview_unique_id = f"{preview_timestamp}_{hash(str(request)) % 10000:04d}"
+            # Добавляем моковое название товара по умолчанию для preview
+            if "title" not in config_dict:
+                config_dict["title"] = {
+                    "text": "длинное название товара",
+                    "font_size": 36,
+                    "color": "#000000",
+                    "bold": False,
+                    "alignment": "center",
+                    "max_lines": 2,
+                    "min_font_size": 16,
+                    "truncate_policy": "reduce_then_truncate",
+                    "margin_top": 10
+                }
             
-            config_dict["output_path"] = f"results/preview_{preview_unique_id}.png"
-            config_dict["product_nobg_path"] = f"results/preview_nobg_{preview_unique_id}.png"
+            # Фиксированные имена файлов для превью
+            config_dict["output_path"] = "results/preview.png"
+            config_dict["product_nobg_path"] = "results/preview_nobg.png"
             config_dict["temp_product_path"] = temp_image_path
             config_dict["temp_logo_path"] = temp_logo_path
             
@@ -347,10 +347,9 @@ async def preview_creative(
                     detail="Creative file was not generated"
                 )
             
-            preview_filename = os.path.basename(preview_file_path)
             return SimpleCreativeResponse(
                 success=True,
-                file_url=f"http://localhost:7000/download/{preview_filename}"
+                file_url="http://localhost:7000/download/preview.png"
             )
             
     except requests.RequestException as e:
