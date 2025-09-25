@@ -750,8 +750,8 @@ def load_config(config_file: Optional[str] = None) -> Dict[str, Any]:
             "height_percent": 60,
             "alignment": "center",
             "background_removal": True,
-            "padding_top": 10,
-            "padding_bottom": 10
+            "padding_top": 15,
+            "padding_bottom": 15
         },
         "product_name": {
             "text": "Sirius сухой корм для взрослых собак (Ягненок и рис 2 кг)",
@@ -883,7 +883,7 @@ def create_creative(config_file: Optional[str] = None, product_path: Optional[st
         product_nobg, 
         config["canvas_size"]["width"], 
         config["canvas_size"]["height"],
-        target_percent=80  # Увеличиваем до 80% вместо 60%
+        target_percent=75  # Уменьшаем до 70% чтобы товар не залезал на полосы
     )
     
     # Умное позиционирование в зависимости от пропорций товара
