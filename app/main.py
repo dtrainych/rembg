@@ -151,9 +151,9 @@ async def generate_creative(
             else:
                 config_dict = {}
             
-            # Добавляем title из запроса, если он есть
-            if request.title:
-                config_dict["title"] = request.title
+            # Добавляем product_name из запроса, если он есть
+            if request.product_name:
+                config_dict["title"] = request.product_name
             
             # Создаем уникальные имена файлов с timestamp
             timestamp = int(time.time() * 1000)  # миллисекунды для уникальности
