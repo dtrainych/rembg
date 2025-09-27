@@ -25,12 +25,12 @@
 
 ### 1. Генерация креатива
 ```
-POST /api/v1/creative/generate
+POST /generate-creative
 ```
 
 **Headers:**
 ```
-Authorization: Bearer <API_KEY>
+X-API-Key: <API_KEY>
 Content-Type: application/json
 ```
 

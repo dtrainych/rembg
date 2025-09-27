@@ -213,13 +213,13 @@ def test_new_function(self, temp_dir):
 
 #### Короткое название товара
 ```bash
-curl -X POST "http://localhost:7000/generate-creative" \
+curl -X POST "https://rembg.molinos.dev/generate-creative" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-key-123" \
   -d '{
     "product_image_url": "https://cdn.crockid.ru/crockid/catalog/thumbs_medium/0_d5282beb-6c0b-11e9-ad6d-00155d006c00.jpg",
     "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
-    "title": "Короткое название",
+    "product_name": "Короткое название",
     "config": {
       "price": {
         "amount": 5999,
@@ -233,13 +233,13 @@ curl -X POST "http://localhost:7000/generate-creative" \
 
 #### Длинное название товара
 ```bash
-curl -X POST "http://localhost:7000/generate-creative" \
+curl -X POST "https://rembg.molinos.dev/generate-creative" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-key-123" \
   -d '{
     "product_image_url": "https://cdn.crockid.ru/crockid/catalog/thumbs_medium/0_d5282beb-6c0b-11e9-ad6d-00155d006c00.jpg",
     "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
-    "title": "Очень длинное название товара которое должно быть автоматически масштабировано и не перекрывать цену",
+    "product_name": "Очень длинное название товара которое должно быть автоматически масштабировано и не перекрывать цену",
     "config": {
       "price": {
         "amount": 5999,
@@ -253,13 +253,13 @@ curl -X POST "http://localhost:7000/generate-creative" \
 
 #### Очень длинное название товара
 ```bash
-curl -X POST "http://localhost:7000/generate-creative" \
+curl -X POST "https://rembg.molinos.dev/generate-creative" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-key-123" \
   -d '{
     "product_image_url": "https://cdn.crockid.ru/crockid/catalog/thumbs_medium/0_d5282beb-6c0b-11e9-ad6d-00155d006c00.jpg",
     "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
-    "title": "Супер длинное название товара которое содержит очень много слов и должно быть автоматически масштабировано по размеру шрифта чтобы поместиться в левую половину креатива без выхода за границы и без пересечения с ценой внизу и при этом оставаться читаемым и красивым и привлекательным для покупателей",
+    "product_name": "Супер длинное название товара которое содержит очень много слов и должно быть автоматически масштабировано по размеру шрифта чтобы поместиться в левую половину креатива без выхода за границы и без пересечения с ценой внизу и при этом оставаться читаемым и красивым и привлекательным для покупателей",
     "config": {
       "price": {
         "amount": 5999,
@@ -275,12 +275,12 @@ curl -X POST "http://localhost:7000/generate-creative" \
 
 #### Превью с коротким названием
 ```bash
-curl -X POST "http://localhost:7000/preview-creative" \
+curl -X POST "https://rembg.molinos.dev/preview-creative" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-key-123" \
   -d '{
     "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
-    "title": "Короткое название",
+    "product_name": "Короткое название",
     "config": {
       "price": {
         "amount": 5999,
@@ -294,12 +294,12 @@ curl -X POST "http://localhost:7000/preview-creative" \
 
 #### Превью с длинным названием
 ```bash
-curl -X POST "http://localhost:7000/preview-creative" \
+curl -X POST "https://rembg.molinos.dev/preview-creative" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-key-123" \
   -d '{
     "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
-    "title": "Очень длинное название товара которое должно быть автоматически масштабировано и не перекрывать цену",
+    "product_name": "Очень длинное название товара которое должно быть автоматически масштабировано и не перекрывать цену",
     "config": {
       "price": {
         "amount": 5999,
@@ -315,14 +315,14 @@ curl -X POST "http://localhost:7000/preview-creative" \
 
 #### Скачивание креатива
 ```bash
-curl -X GET "http://localhost:7000/download/out.png" \
+curl -X GET "https://rembg.molinos.dev/download/out.png" \
   -H "X-API-Key: test-key-123" \
   -o results/creative.png
 ```
 
 #### Скачивание превью
 ```bash
-curl -X GET "http://localhost:7000/download/preview.png" \
+curl -X GET "https://rembg.molinos.dev/download/preview.png" \
   -H "X-API-Key: test-key-123" \
   -o results/preview.png
 ```
@@ -331,13 +331,13 @@ curl -X GET "http://localhost:7000/download/preview.png" \
 
 #### Анализ масштабирования текста
 ```bash
-curl -X POST "http://localhost:7000/generate-creative" \
+curl -X POST "https://rembg.molinos.dev/generate-creative" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-key-123" \
   -d '{
     "product_image_url": "https://cdn.crockid.ru/crockid/catalog/thumbs_medium/0_d5282beb-6c0b-11e9-ad6d-00155d006c00.jpg",
     "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
-    "title": "Очень длинное название товара которое должно быть автоматически масштабировано",
+    "product_name": "Очень длинное название товара которое должно быть автоматически масштабировано",
     "config": {
       "price": {
         "amount": 5999,
@@ -351,13 +351,13 @@ curl -X POST "http://localhost:7000/generate-creative" \
 
 #### Анализ позиции цены
 ```bash
-curl -X POST "http://localhost:7000/generate-creative" \
+curl -X POST "https://rembg.molinos.dev/generate-creative" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-key-123" \
   -d '{
     "product_image_url": "https://cdn.crockid.ru/crockid/catalog/thumbs_medium/0_d5282beb-6c0b-11e9-ad6d-00155d006c00.jpg",
     "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
-    "title": "Короткое название",
+    "product_name": "Короткое название",
     "config": {
       "price": {
         "amount": 5999,

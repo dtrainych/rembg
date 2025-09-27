@@ -4,7 +4,7 @@
 
 API для генерации креативных изображений с товарами, логотипами и текстом.
 
-**Базовый URL:** `http://localhost:7000`
+**Базовый URL:** `https://rembg.molinos.dev/` (продакшн) или `http://localhost:7000` (локально)
 
 ## 🔑 Аутентификация
 
@@ -29,6 +29,7 @@ X-API-Key: test-key-123
 |------|-----|--------------|----------|
 | `product_image_url` | string | ✅ | URL изображения товара (https://) |
 | `logo_image_base64` | string | ✅ | Логотип в формате base64 (data:image/png;base64,...) |
+| `product_name` | string | ❌ | Название товара |
 | `config` | object | ❌ | Конфигурация креатива |
 
 #### Пример запроса
@@ -37,11 +38,8 @@ X-API-Key: test-key-123
 {
   "product_image_url": "https://example.com/product.jpg",
   "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+  "product_name": "Название товара",
   "config": {
-    "product_name": {
-      "text": "Название товара",
-      "font_size": 36
-    },
     "price": {
       "text": "999",
       "font_size": 48
@@ -56,7 +54,13 @@ X-API-Key: test-key-123
 {
   "success": true,
   "message": "Creative generated successfully",
-  "output_file": "results/out.png",
+  "file_url": "https://rembg.molinos.dev/download/creative_1758977714499_3485.png",
+  "product_nobg_url": "https://rembg.molinos.dev/download/product_nobg_1758977714499_3485.png",
+  "metadata": {
+    "size": "(600, 600)",
+    "format": "PNG",
+    "mode": "RGB"
+  },
   "logs": "🎨 Создание креатива...",
   "config_used": { ... }
 }
@@ -74,16 +78,16 @@ X-API-Key: test-key-123
 
 | Поле | Тип | Обязательное | Описание |
 |------|-----|--------------|----------|
-| `logo_image_url` | string | ✅ | URL логотипа (https:// или file://) |
+| `logo_image_base64` | string | ✅ | Логотип в формате base64 (data:image/png;base64,...) |
 | `config` | object | ❌ | Конфигурация креатива |
 
 #### Пример запроса
 
 ```json
 {
-  "logo_image_url": "https://example.com/logo.png",
+  "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
   "config": {
-    "product_name": {
+    "title": {
       "text": "Тестовый товар",
       "font_size": 32
     },
@@ -100,7 +104,7 @@ X-API-Key: test-key-123
 ```json
 {
   "success": true,
-  "file_url": "http://localhost:7000/download/preview.png"
+  "file_url": "https://rembg.molinos.dev/download/preview.png"
 }
 ```
 
@@ -110,9 +114,9 @@ X-API-Key: test-key-123
 |----------|---------------------|-------------------|
 | **Назначение** | Реальная генерация | Быстрый предварительный просмотр |
 | **Изображение товара** | Загружается по URL | Используется моковое `images/image.jpeg` |
-| **Логотип** | URL (https://) | URL (https://) или локальный файл (file://) для тестирования |
+| **Логотип** | Base64 | Base64 |
 | **Ответ** | Полный (с логами, конфигурацией) | Упрощенный (только success + file_url) |
-| **Файл результата** | `results/out.png` | `results/preview.png` |
+| **Файл результата** | `results/creative_*.png` | `results/preview.png` |
 | **Скорость** | Медленнее (скачивание) | Быстрее (локальные файлы) |
 | **Использование** | Продакшен | Тестирование, демо |
 
@@ -281,17 +285,14 @@ X-API-Key: test-key-123
 
 ### 1. Генерация креатива (реальные изображения)
 ```bash
-curl -X POST "http://localhost:7000/generate-creative" \
+curl -X POST "https://rembg.molinos.dev/generate-creative" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-key-123" \
   -d '{
     "product_image_url": "https://example.com/product.jpg",
-    "logo_image_url": "https://example.com/logo.png",
+    "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    "product_name": "Мой товар",
     "config": {
-      "product_name": {
-        "text": "Мой товар",
-        "font_size": 40
-      },
       "price": {
         "text": "1999",
         "font_size": 60
@@ -302,7 +303,7 @@ curl -X POST "http://localhost:7000/generate-creative" \
 
 ### 2. Простой preview (быстрый)
 ```bash
-curl -X POST "http://localhost:7000/preview-creative" \
+curl -X POST "https://rembg.molinos.dev/preview-creative" \
   -H "Content-Type: application/json" \
   -H "X-API-Key: test-key-123" \
   -d '{
@@ -310,7 +311,7 @@ curl -X POST "http://localhost:7000/preview-creative" \
   }'
 ```
 
-> **Примечание:** Можно использовать либо `logo_image_url` (URL), либо `logo_image_base64` (base64)
+> **Примечание:** Логотип передается только в формате base64
 
 ### 3. Preview с кастомным текстом (base64 логотип)
 ```bash
@@ -565,5 +566,5 @@ curl -X POST "http://localhost:7000/preview-creative" \
 
 ## 📚 Дополнительные ресурсы
 
-- **Swagger UI:** http://localhost:7000/docs
-- **OpenAPI:** http://localhost:7000/openapi.json
+- **Swagger UI:** https://rembg.molinos.dev/docs (продакшн) или http://localhost:7000/docs (локально)
+- **OpenAPI:** https://rembg.molinos.dev/openapi.json (продакшн) или http://localhost:7000/openapi.json (локально)

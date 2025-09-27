@@ -36,7 +36,7 @@ cd docker && docker-compose down
 - **80** - Nginx
 
 ### Переменные окружения
-- `API_KEY` - ключ для авторизации (по умолчанию: test-key-123)
+- `API_KEYS` - ключи для авторизации через запятую (по умолчанию: test-key-123,prod-key-456)
 
 ### Volumes
 - `./results:/app/results` - результаты генерации креативов
