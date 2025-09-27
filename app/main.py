@@ -1,6 +1,7 @@
 from fastapi import FastAPI, HTTPException, Depends, Header, Request
 from fastapi.responses import FileResponse
 from app.models.schemas import CreativePreviewRequest, SimpleCreativeResponse, CreativeGenerateRequest, CreativeResponse
+from app.config import settings
 import os
 import tempfile
 import shutil
@@ -60,14 +61,9 @@ async def add_process_time_header(request: Request, call_next):
     return response
 
 # API Keys для авторизации
-def get_valid_api_keys():
-    """Получение валидных API ключей из переменной окружения"""
-    api_keys_env = os.getenv('API_KEYS', 'test-key-123,prod-key-456')
-    return set(api_keys_env.split(','))
-
 def verify_api_key(x_api_key: str = Header(...)):
     """Проверка API ключа"""
-    valid_keys = get_valid_api_keys()
+    valid_keys = settings.get_valid_api_keys()
     if x_api_key not in valid_keys:
         raise HTTPException(status_code=401, detail="Invalid API key")
     return x_api_key
@@ -222,12 +218,12 @@ async def generate_creative(
             return CreativeResponse(
                 success=True,
                 message="Creative generated successfully",
-                file_url=f"http://localhost:7000/download/{creative_filename}",
+                file_url=settings.get_download_url(creative_filename),
                 task_id=None,
                 metadata=metadata,
                 logs=result.stdout,
                 config_used=request.config,
-                product_nobg_url=f"http://localhost:7000/download/{product_nobg_filename}"
+                product_nobg_url=settings.get_download_url(product_nobg_filename)
             )
             
     except requests.RequestException as e:
@@ -350,7 +346,7 @@ async def preview_creative(
             
             return SimpleCreativeResponse(
                 success=True,
-                file_url="http://localhost:7000/download/preview.png"
+                file_url=settings.get_download_url("preview.png")
             )
             
     except requests.RequestException as e:
@@ -377,7 +373,7 @@ async def preview_creative(
 async def download_file(filename: str, api_key: str = Header(..., alias="X-API-Key")):
     """Скачивание сгенерированного файла"""
     # Проверка API ключа
-    valid_keys = get_valid_api_keys()
+    valid_keys = settings.get_valid_api_keys()
     if api_key not in valid_keys:
         raise HTTPException(status_code=401, detail="Invalid API key")
     
@@ -397,4 +393,4 @@ async def download_file(filename: str, api_key: str = Header(..., alias="X-API-K
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host=settings.HOST, port=settings.PORT)
