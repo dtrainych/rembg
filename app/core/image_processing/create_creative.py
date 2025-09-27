@@ -19,7 +19,7 @@ def remove_background_hybrid(input_path, output_path=None):
     """
     try:
         # Запускаем гибридный скрипт
-        script_path = "/app/app/core/image_processing/remove_bg_hybrid.py"
+        script_path = "app/core/image_processing/remove_bg_hybrid.py"
         
         # Временно изменяем пути для скрипта
         temp_input = input_path
@@ -28,7 +28,7 @@ def remove_background_hybrid(input_path, output_path=None):
         # Запускаем скрипт из корневой директории проекта
         result = subprocess.run([
             sys.executable, script_path, temp_input, temp_output
-        ], capture_output=False, text=True, cwd="/app")
+        ], capture_output=False, text=True, cwd=".")
         
         print(f"🔍 Гибридный скрипт завершился с кодом: {result.returncode}")
         print(f"📁 Ищем файл: {temp_output}")
@@ -40,10 +40,7 @@ def remove_background_hybrid(input_path, output_path=None):
         # Загружаем результат - проверяем все возможные пути
         search_paths = [
             temp_output,
-            f"results/{os.path.basename(temp_output)}",
-            f"/app/results/{os.path.basename(temp_output)}",
-            f"/app/{temp_output}",
-            f"/app/results/{os.path.basename(temp_output)}"
+            f"results/{os.path.basename(temp_output)}"
         ]
         
         for search_path in search_paths:
