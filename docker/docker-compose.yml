@@ -18,7 +18,7 @@ services:
       - ../images:/app/images
     environment:
       - PYTHONPATH=/app
-      - API_KEY=test-key-123
+      - API_KEYS=test-key-123,prod-key-456
     extra_hosts:
       - "laravel.local:host-gateway"
     restart: unless-stopped

@@ -4,7 +4,25 @@
 
 ## 🚀 Быстрый старт
 
-### Запуск API в Docker
+### Продакшн (рекомендуется)
+API развернут на: **https://rembg.molinos.dev/**
+
+```bash
+# Проверка работы
+curl https://rembg.molinos.dev/health
+
+# Генерация креатива
+curl -X POST "https://rembg.molinos.dev/generate-creative" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: test-key-123" \
+  -d '{
+    "product_image_url": "https://example.com/product.jpg",
+    "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
+    "product_name": "Мой товар"
+  }'
+```
+
+### Локальная разработка (Docker)
 ```bash
 # Запуск API
 cd docker && ./start.sh
@@ -19,24 +37,12 @@ curl http://localhost:7000/health
 cd docker && ./stop.sh
 ```
 
-### Генерация креатива
-```bash
-curl -X POST "http://localhost:7000/generate-creative" \
-  -H "Content-Type: application/json" \
-  -H "X-API-Key: test-key-123" \
-  -d '{
-    "product_image_url": "https://example.com/product.jpg",
-    "logo_image_base64": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
-    "product_name": "Мой товар",
-    "price": "999"
-  }'
-```
-
 ## 📚 Документация
 
 - **[Полная документация API](docs/API_DOCUMENTATION.md)** - все endpoints, примеры, конфигурация
 - **[Docker](docs/DOCKER.md)** - развертывание в контейнерах
-- **[Swagger UI](http://localhost:7000/docs)** - интерактивная документация API
+- **[Swagger UI](https://rembg.molinos.dev/docs)** - интерактивная документация API (продакшн)
+- **[Swagger UI (локально)](http://localhost:7000/docs)** - интерактивная документация API (разработка)
 
 ## 🔧 API Endpoints
 
@@ -48,190 +54,362 @@ curl -X POST "http://localhost:7000/generate-creative" \
 | `/download/{filename}` | GET | Скачивание результата |
 | `/docs` | GET | Swagger UI документация |
 
-## 📊 Результаты обработки
+## 🎨 Возможности API
 
-### Обработанные изображения
-| Изображение | Непрозрачных пикселей | Прозрачных пикселей | Размер |
-|-------------|----------------------|-------------------|---------|
-| **image.jpeg** | 484,460 | 450,307 | 1000x1000 |
-| **image2.png** | 289,255 | 650,135 | 900x1200 |
-| **image3.webp** | 439,254 | 502,128 | 900x1200 |
+### Генерация креативов
+- ✅ **Автоматическое вырезание фона** - товар без фона
+- ✅ **Умное масштабирование** - товар подгоняется под размер креатива
+- ✅ **Брендовые полосы** - верхняя и нижняя полосы с логотипом
+- ✅ **Адаптивный текст** - название товара с автоматическим размером шрифта
+- ✅ **Цена** - отображение цены в левой части
+- ✅ **Позиционирование** - товар размещается в правой части креатива
 
-### Качество результатов
-- ✅ **Аккуратное вырезание** - сохранены все детали объекта
-- ✅ **Прозрачный фон** - готово для использования в дизайне
-- ✅ **Белая обводка** - вместо черной
-- ✅ **Мягкие края** - естественные переходы
-- ✅ **Поддержка различных форматов** - JPEG, PNG, WebP
+### Поддерживаемые форматы
+- **Входные:** JPEG, PNG, WebP
+- **Выходные:** PNG (600x600 пикселей)
+- **Логотип:** Base64 (PNG)
 
 ## 📁 Структура проекта
 
 ```
 rembg/
-├── remove_bg_edge.py    # Основной рабочий скрипт
-├── results/             # Результаты обработки
-│   ├── image_nobg.png
-│   ├── image2_nobg.png
-│   ├── image3_nobg.png
-│   ├── test_*.png       # Тестовые изображения на разных фонах
-│   └── ...
-├── image.jpeg           # Исходные изображения
-├── image2.png
-├── image3.webp
-├── requirements.txt     # Зависимости
-├── README.md           # Документация
-├── src/                # Исходный код (для справки)
-├── tests/              # Тесты
-└── models/             # Модели
+├── app/                    # Основное приложение
+│   ├── main.py            # FastAPI приложение
+│   ├── models/            # Pydantic модели
+│   │   └── schemas.py     # Схемы запросов/ответов
+│   └── core/              # Основная логика
+│       └── image_processing/
+│           ├── create_creative.py    # Генерация креативов
+│           ├── remove_bg_rembg.py    # Удаление фона (rembg)
+│           ├── remove_bg_edge.py     # Удаление фона (edge detection)
+│           └── remove_bg_hybrid.py   # Гибридный алгоритм
+├── docker/                # Docker конфигурация
+│   ├── Dockerfile
+│   ├── docker-compose.yml
+│   └── nginx.conf
+├── docs/                  # Документация
+├── images/                # Тестовые изображения
+├── results/               # Результаты генерации (в .gitignore)
+├── ai_models/             # AI модели для удаления фона
+├── fonts/                 # Шрифты для текста
+├── requirements.txt       # Python зависимости
+└── README.md             # Документация
 ```
 
-## 🛠 Использование
+## 🛠 Разработка
 
-### Базовое использование
+### Локальный запуск
 ```bash
-python3 remove_bg_edge.py <входной_файл> <выходной_файл>
+# Установка зависимостей
+pip install -r requirements.txt
+
+# Запуск приложения
+cd app && python main.py
+
+# Или с переменной окружения
+PYTHONPATH=. python app/main.py
 ```
 
-### Расширенное использование
+### Переменные окружения
 ```bash
-python3 remove_bg_edge.py <входной_файл> <выходной_файл> <порог_краев> <размытие>
+# API ключи для аутентификации (через запятую)
+API_KEYS=test-key-123,prod-key-456,your-secret-key
+
+# Настройки сервера
+HOST=0.0.0.0
+PORT=8000
 ```
 
-### Параметры
-- **входной_файл**: путь к изображению (JPEG, PNG, WebP)
-- **выходной_файл**: путь для сохранения результата (PNG с прозрачностью)
-- **порог_краев** (опционально): порог для детекции краев (по умолчанию: 50)
-- **размытие** (опционально): радиус размытия краев в пикселях (по умолчанию: 15)
+## 🔐 Управление API ключами
 
-### Примеры
+### Настройка ключей
+
+**Локальная разработка:**
 ```bash
-# Обработка с дефолтными параметрами
-python3 remove_bg_edge.py image.jpeg results/output.png
+# Установка переменной окружения
+export API_KEYS="test-key-123,my-dev-key,another-key"
 
-# Обработка с мягкими краями
-python3 remove_bg_edge.py image.jpeg results/output.png 30 10
-
-# Обработка с четкими краями
-python3 remove_bg_edge.py image.jpeg results/output.png 70 20
+# Или в .env файле
+echo "API_KEYS=test-key-123,my-dev-key" > .env
 ```
 
-## 🎯 Алгоритм обработки
+**Docker:**
+```yaml
+# docker-compose.yml
+environment:
+  - API_KEYS=test-key-123,prod-key-456,staging-key-789
+```
 
-### Стратегия "Edge Mask"
-1. **Детекция краев** - использование фильтра Собеля для поиска границ объекта
-2. **Расширение краев** - морфологическое расширение для захвата полного объекта
-3. **Заполнение отверстий** - устранение внутренних пустот
-4. **Сглаживание** - применение гауссова размытия для мягких краев
-5. **Создание маски** - применение маски к альфа-каналу
-6. **Белая обводка** - установка RGB значений в прозрачных областях в белый цвет
+**Продакшн сервер:**
+```bash
+# Установка на сервере
+export API_KEYS="prod-key-456,backup-key-789,admin-key-123"
 
-### Преимущества
-- ✅ Сохраняет внутренние белые пиксели объекта
-- ✅ Создает естественные мягкие края
-- ✅ Не повреждает детали изображения
-- ✅ Работает с различными типами фонов
+# Или в systemd service
+Environment=API_KEYS=prod-key-456,backup-key-789
+```
+
+### Использование ключей
+
+**В запросах:**
+```bash
+# Заголовок X-API-Key обязателен для всех запросов
+curl -H "X-API-Key: test-key-123" https://rembg.molinos.dev/health
+
+# Генерация креатива
+curl -X POST "https://rembg.molinos.dev/generate-creative" \
+  -H "X-API-Key: test-key-123" \
+  -H "Content-Type: application/json" \
+  -d '{"product_image_url": "...", "logo_image_base64": "..."}'
+```
+
+**В коде:**
+```javascript
+// JavaScript
+const response = await fetch('https://rembg.molinos.dev/generate-creative', {
+  headers: {
+    'X-API-Key': 'test-key-123',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify(data)
+});
+```
+
+```php
+// PHP Laravel
+$response = Http::withHeaders([
+    'X-API-Key' => 'test-key-123'
+])->post('https://rembg.molinos.dev/generate-creative', $data);
+```
+
+### Безопасность
+
+**Рекомендации:**
+- ✅ Используйте разные ключи для разных окружений
+- ✅ Регулярно ротируйте ключи
+- ✅ Не храните ключи в коде
+- ✅ Используйте переменные окружения
+- ❌ Не передавайте ключи в URL параметрах
+- ❌ Не логируйте ключи
+
+**Примеры ключей:**
+```bash
+# Разработка
+API_KEYS=dev-key-123,test-key-456
+
+# Стейджинг
+API_KEYS=staging-key-789,staging-backup-012
+
+# Продакшн
+API_KEYS=prod-key-345,prod-backup-678,admin-key-901
+```
+
+### Обновление ключей
+
+**На продакшн сервере:**
+```bash
+# 1. Установить новые ключи
+export API_KEYS="new-prod-key-123,new-backup-key-456"
+
+# 2. Перезапустить приложение
+pkill -f "python3 app/main.py"
+cd /opt/rembg && PYTHONPATH=/opt/rembg nohup python3 app/main.py > /tmp/rembg.log 2>&1 &
+
+# 3. Проверить работу
+curl -H "X-API-Key: new-prod-key-123" https://rembg.molinos.dev/health
+```
+
+**В Docker:**
+```bash
+# 1. Обновить docker-compose.yml
+# 2. Перезапустить контейнер
+docker-compose down && docker-compose up -d
+```
+
+### Тестирование API
+```bash
+# Проверка здоровья
+curl http://localhost:8000/health
+
+# Генерация превью
+curl -X POST "http://localhost:8000/preview-creative" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: test-key-123" \
+  -d '{"logo_image_base64": "data:image/png;base64,..."}'
+```
+
+## 🎯 Алгоритм генерации креативов
+
+### Процесс создания креатива
+1. **Загрузка изображения** - скачивание товара по URL
+2. **Удаление фона** - использование AI модели (rembg) или edge detection
+3. **Обрезка** - удаление пустого пространства вокруг товара
+4. **Масштабирование** - умное изменение размера под креатив
+5. **Позиционирование** - размещение товара в правой части
+6. **Добавление элементов** - брендовые полосы, логотип, текст, цена
+
+### Алгоритмы удаления фона
+- **rembg** - AI модель для точного вырезания
+- **Edge Detection** - детекция краев для сложных случаев
+- **Гибридный** - комбинация методов для лучшего результата
 
 ## 📈 Производительность
 
 ### Время обработки
-- **Среднее время**: ~2-3 секунды на изображение
-- **Размер изображения**: до 1200x1200 пикселей
-- **Устройство**: CPU (Apple Silicon M1)
+- **Генерация креатива**: ~3-5 секунд
+- **Превью**: ~1-2 секунды
+- **Размер креатива**: 600x600 пикселей
+- **Максимальный размер товара**: до 2000x2000 пикселей
 
 ### Оптимизация
-- Эффективная обработка массивов NumPy
-- Оптимизированные алгоритмы OpenCV
-- Минимальное использование памяти
+- Асинхронная обработка изображений
+- Кэширование AI моделей
+- Эффективная работа с памятью
+- Параллельная обработка запросов
 
-## 🧪 Тестирование результатов
+## 🧪 Тестирование
 
-### Автоматические тесты
-Скрипт автоматически создает тестовые изображения:
-- **test_*_on_red.png** - результат на красном фоне
-- **test_*_on_black.png** - результат на черном фоне
+### Тестирование API
+```bash
+# Проверка всех endpoints
+curl https://rembg.molinos.dev/health
+curl https://rembg.molinos.dev/docs
+
+# Тест генерации превью
+curl -X POST "https://rembg.molinos.dev/preview-creative" \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: test-key-123" \
+  -d '{"logo_image_base64": "data:image/png;base64,..."}'
+```
 
 ### Проверка качества
-- Подсчет прозрачных/непрозрачных пикселей
-- Проверка корректности RGB в прозрачных областях
-- Валидация белой обводки
+- Валидация размера креатива (600x600)
+- Проверка корректности позиционирования элементов
+- Тестирование на различных типах товаров
 
 ## 🔧 Устранение неполадок
 
+### Ошибки API
+```json
+{"detail": "Invalid API key"}
+```
+**Решение:** Проверьте заголовок `X-API-Key: test-key-123`
+
 ### Ошибка загрузки изображения
+```json
+{"detail": "Failed to download image"}
 ```
-Ошибка: Файл не найден
-```
-**Решение:** Проверьте путь к файлу и его существование.
+**Решение:** Проверьте URL изображения и доступность ресурса.
 
-### Ошибка сохранения
+### Ошибка генерации
+```json
+{"detail": "Creative generation failed"}
 ```
-Ошибка: Не удается сохранить файл
+**Решение:** Проверьте логи в `/tmp/rembg.log` на сервере.
+
+### Проблемы с Docker
+```bash
+# Перезапуск контейнера
+cd docker && ./stop.sh && ./start.sh
+
+# Проверка логов
+docker-compose logs -f
 ```
-**Решение:** Убедитесь, что папка results/ существует и доступна для записи.
 
-### Плохое качество вырезания
-```
-Объект поврежден или фон не удален
-```
-**Решение:** Попробуйте разные параметры порога краев и размытия.
+## 📋 Технические требования
 
-## 📋 Поддерживаемые форматы
+### Системные требования
+- **Python**: 3.10+
+- **RAM**: минимум 2GB, рекомендуется 4GB+
+- **CPU**: 2+ ядра
+- **Диск**: 1GB для AI моделей
 
-### Входные форматы
-- **JPEG/JPG** - сжатые изображения
-- **PNG** - изображения без потерь
-- **WebP** - современный формат
-
-### Выходные форматы
-- **PNG** - с поддержкой прозрачности (рекомендуется)
+### Зависимости
+- FastAPI 0.104.1
+- Pillow 10.1.0
+- OpenCV 4.8.1.78
+- rembg 2.0.50
+- NumPy 1.24.3
 
 ## 🔗 Интеграция
 
 ### Использование в Laravel (PHP)
 ```php
-// Вызов Python скрипта из PHP
-$command = "python3 /path/to/rembg/remove_bg_edge.py {$inputPath} {$outputPath}";
-$result = shell_exec($command);
+// Генерация креатива через API
+$response = Http::withHeaders([
+    'X-API-Key' => 'test-key-123',
+    'Content-Type' => 'application/json'
+])->post('https://rembg.molinos.dev/generate-creative', [
+    'product_image_url' => $productImageUrl,
+    'logo_image_base64' => $logoBase64,
+    'product_name' => $productName
+]);
+
+$creativeUrl = $response->json()['file_url'];
 ```
 
-### API Endpoint
-```python
-from flask import Flask, request, send_file
-import subprocess
+### JavaScript/Node.js
+```javascript
+const response = await fetch('https://rembg.molinos.dev/generate-creative', {
+    method: 'POST',
+    headers: {
+        'X-API-Key': 'test-key-123',
+        'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+        product_image_url: productImageUrl,
+        logo_image_base64: logoBase64,
+        product_name: productName
+    })
+});
 
-app = Flask(__name__)
-
-@app.route('/remove-background', methods=['POST'])
-def remove_background():
-    file = request.files['image']
-    input_path = 'temp_input.png'
-    output_path = 'temp_output.png'
-    
-    file.save(input_path)
-    
-    # Вызов скрипта
-    subprocess.run([
-        'python3', 'remove_bg_edge.py', 
-        input_path, output_path
-    ])
-    
-    return send_file(output_path)
+const result = await response.json();
+const creativeUrl = result.file_url;
 ```
 
 ## 📚 Технические детали
 
-### Используемые библиотеки
-- **PIL/Pillow** - обработка изображений
-- **NumPy** - численные операции
-- **OpenCV (cv2)** - алгоритмы компьютерного зрения
+### Архитектура
+- **FastAPI** - веб-фреймворк для API
+- **Uvicorn** - ASGI сервер
+- **Pydantic** - валидация данных
+- **AsyncIO** - асинхронная обработка
+
+### Обработка изображений
+- **PIL/Pillow** - базовая обработка изображений
+- **OpenCV** - компьютерное зрение и фильтры
+- **rembg** - AI модель для удаления фона
+- **NumPy** - численные операции с массивами
 - **scikit-image** - морфологические операции
-- **scipy** - фильтрация и обработка
 
 ### Алгоритмы
-- **Фильтр Собеля** - детекция краев
+- **U-Net** - нейронная сеть для сегментации
+- **Edge Detection** - детекция краев (Собель)
 - **Морфологические операции** - расширение и заполнение
-- **Гауссово размытие** - сглаживание краев
-- **Альфа-композитинг** - работа с прозрачностью
+- **Адаптивное масштабирование** - умное изменение размера
+
+## 🚀 Развертывание
+
+### Продакшн сервер
+- **URL**: https://rembg.molinos.dev/
+- **Сервер**: Ubuntu 22.04
+- **Веб-сервер**: Nginx
+- **Процесс**: Python FastAPI (порт 8000)
+- **Логи**: `/tmp/rembg.log`
+
+### Обновление на сервере
+```bash
+# Подключение к серверу
+ssh rembg.staging
+
+# Обновление кода
+cd /opt/rembg
+git pull origin main
+
+# Перезапуск приложения
+pkill -f "python3 app/main.py"
+cd /opt/rembg && PYTHONPATH=/opt/rembg nohup python3 app/main.py > /tmp/rembg.log 2>&1 &
+```
 
 ## 📄 Лицензия
 
@@ -249,12 +427,13 @@ def remove_background():
 
 Если у вас есть вопросы или проблемы:
 1. Проверьте раздел "Устранение неполадок"
-2. Создайте Issue в GitHub
+2. Создайте Issue в GitLab
 3. Обратитесь к документации проекта
 
 ---
 
 **Автор:** Никита  
-**Версия:** 1.0.0  
+**Версия:** 2.0.0  
 **Дата:** 2025  
-**Статус:** ✅ Рабочий продукт
+**Статус:** ✅ Рабочий продукт  
+**Продакшн:** https://rembg.molinos.dev/

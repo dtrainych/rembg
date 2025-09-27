@@ -60,14 +60,15 @@ async def add_process_time_header(request: Request, call_next):
     return response
 
 # API Keys для авторизации
-VALID_API_KEYS = {
-    "test-key-123": "test-team",
-    "prod-key-456": "production-team"
-}
+def get_valid_api_keys():
+    """Получение валидных API ключей из переменной окружения"""
+    api_keys_env = os.getenv('API_KEYS', 'test-key-123,prod-key-456')
+    return set(api_keys_env.split(','))
 
 def verify_api_key(x_api_key: str = Header(...)):
     """Проверка API ключа"""
-    if x_api_key not in VALID_API_KEYS:
+    valid_keys = get_valid_api_keys()
+    if x_api_key not in valid_keys:
         raise HTTPException(status_code=401, detail="Invalid API key")
     return x_api_key
 
@@ -376,7 +377,8 @@ async def preview_creative(
 async def download_file(filename: str, api_key: str = Header(..., alias="X-API-Key")):
     """Скачивание сгенерированного файла"""
     # Проверка API ключа
-    if api_key not in VALID_API_KEYS:
+    valid_keys = get_valid_api_keys()
+    if api_key not in valid_keys:
         raise HTTPException(status_code=401, detail="Invalid API key")
     
     # Валидация имени файла для безопасности
